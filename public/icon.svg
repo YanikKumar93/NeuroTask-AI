@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <defs>
+    <linearGradient id="field" x1="13" y1="8" x2="112" y2="121" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102544"/>
+      <stop offset="1" stop-color="#050C16"/>
+    </linearGradient>
+    <linearGradient id="orbit" x1="28" y1="23" x2="102" y2="103" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#60A5FA"/>
+      <stop offset="1" stop-color="#2563EB"/>
+    </linearGradient>
+    <filter id="glow" x="30" y="30" width="69" height="70" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="32" fill="url(#field)"/>
+  <circle cx="64" cy="64" r="37" stroke="url(#orbit)" stroke-width="7"/>
+  <path d="M43 64.5 57.5 79 85 48" stroke="#22C55E" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+  <path d="m91 24 3.4 8.6L103 36l-8.6 3.4L91 48l-3.4-8.6L79 36l8.6-3.4L91 24Z" fill="#FACC15"/>
+  <circle cx="28" cy="86" r="4" fill="#FACC15"/>
+  <path d="M37 105h54" stroke="#22C55E" stroke-opacity=".62" stroke-width="3" stroke-linecap="round"/>
+</svg>
