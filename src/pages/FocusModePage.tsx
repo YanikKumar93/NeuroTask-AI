@@ -3,7 +3,7 @@ import { CheckCircle2, Clock3, Pause, Play, RotateCcw, Timer } from 'lucide-reac
 import { useApp } from '../state/AppContext';
 import type { FocusSessionRecord } from '../types/domain';
 import { getTodayDateString } from '../utils/date';
-import { getRemainingSeconds } from '../utils/focusTimer';
+import { getRemainingSeconds, getTimerDurationSeconds } from '../utils/focusTimer';
 
 type TimerStatus = 'idle' | 'running' | 'paused' | 'complete';
 type TimerKind = 'focus' | 'break';
@@ -75,31 +75,39 @@ export const FocusModePage: React.FC = () => {
 
   useEffect(() => {
     if (status !== 'idle') return;
-    setRemainingSeconds(durationMinutes * 60);
-  }, [durationMinutes, status]);
+    setRemainingSeconds(getTimerDurationSeconds(
+      kind,
+      durationMinutes,
+      settings.focus.breakLengthMinutes
+    ));
+  }, [durationMinutes, kind, settings.focus.breakLengthMinutes, status]);
 
   const startTimer = (timerKind: TimerKind) => {
     const now = Date.now();
     completionHandled.current = false;
     setSaveError('');
     setNotice('');
+    const timerDurationSeconds = getTimerDurationSeconds(
+      timerKind,
+      durationMinutes,
+      settings.focus.breakLengthMinutes
+    );
     if (timerKind === 'focus') {
       sessionRef.current = {
         id: createSessionId(),
         startedAt: new Date(now).toISOString(),
-        completedAt: new Date(now + durationMinutes * 60_000).toISOString(),
+        completedAt: new Date(now + timerDurationSeconds * 1000).toISOString(),
         durationMinutes,
         taskId: selectedTask?.id ?? null,
         taskTitle: selectedTask?.title ?? null,
         projectId: selectedTask?.projectId ?? null,
       };
-      setRemainingSeconds(durationMinutes * 60);
     } else {
       sessionRef.current = null;
-      setRemainingSeconds(settings.focus.breakLengthMinutes * 60);
     }
+    setRemainingSeconds(timerDurationSeconds);
     setKind(timerKind);
-    setDeadlineMs(now + (timerKind === 'focus' ? durationMinutes : settings.focus.breakLengthMinutes) * 60_000);
+    setDeadlineMs(now + timerDurationSeconds * 1000);
     setStatus('running');
   };
 
@@ -119,16 +127,23 @@ export const FocusModePage: React.FC = () => {
 
   const resetTimer = () => {
     setStatus('idle');
-    setKind('focus');
     setDeadlineMs(null);
-    setRemainingSeconds(durationMinutes * 60);
+    setRemainingSeconds(getTimerDurationSeconds(
+      kind,
+      durationMinutes,
+      settings.focus.breakLengthMinutes
+    ));
     sessionRef.current = null;
     completionHandled.current = false;
     setNotice('');
     setSaveError('');
   };
 
-  const timerLength = kind === 'focus' ? durationMinutes * 60 : settings.focus.breakLengthMinutes * 60;
+  const timerLength = getTimerDurationSeconds(
+    kind,
+    durationMinutes,
+    settings.focus.breakLengthMinutes
+  );
   const progress = timerLength > 0 ? (1 - remainingSeconds / timerLength) * 100 : 0;
 
   return (
@@ -167,7 +182,7 @@ export const FocusModePage: React.FC = () => {
             ) : status === 'complete' && kind === 'break' ? (
               <button type="button" onClick={() => startTimer('focus')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />Start focus</button>
             ) : (
-              <button type="button" onClick={() => startTimer(kind === 'break' && status !== 'idle' ? 'break' : 'focus')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />{kind === 'break' && status !== 'idle' ? 'Start break' : 'Start focus'}</button>
+              <button type="button" onClick={() => startTimer(kind)} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />{kind === 'break' ? 'Start break' : 'Start focus'}</button>
             )}
             <button type="button" onClick={resetTimer} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium dark:border-slate-700"><RotateCcw className="h-4 w-4" />Reset</button>
           </div>

@@ -17,7 +17,7 @@ import type {
 import type { StorageAdapter, StorageMeta, StorageState } from '../src/storage/types';
 import { createCsv } from '../src/utils/csvExport';
 import { validateBackup } from '../src/utils/backup';
-import { getRemainingSeconds } from '../src/utils/focusTimer';
+import { getRemainingSeconds, getTimerDurationSeconds } from '../src/utils/focusTimer';
 import { LocalStorageAdapter } from '../src/storage/localStorageAdapter';
 
 class MemoryAdapter implements StorageAdapter {
@@ -79,6 +79,11 @@ function session(overrides: Partial<FocusSessionRecord> = {}): FocusSessionRecor
 test('focus timer remaining time clamps at zero and rounds partial seconds up', () => {
   assert.equal(getRemainingSeconds(10_000, 1_001), 9);
   assert.equal(getRemainingSeconds(1_000, 1_001), 0);
+});
+
+test('focus timer reset duration matches the active focus or break configuration', () => {
+  assert.equal(getTimerDurationSeconds('focus', 25, 5), 1500);
+  assert.equal(getTimerDurationSeconds('break', 25, 5), 300);
 });
 
 test('completed focus sessions persist once and restore from JSON snapshots', async () => {
