@@ -1,5 +1,6 @@
 import type {
   DashboardStats,
+  DeadlineClassification,
   Priority,
   Project,
   ProjectWithMetrics,
@@ -109,6 +110,23 @@ export function computeProjectMetrics(
     overdueTasks,
     progressPercentage,
   };
+}
+
+export function isImportantTask(
+  task: Pick<Task, 'status' | 'deadlineDate' | 'deadlineTime'>,
+  classification?: DeadlineClassification,
+  now: Date = new Date()
+): boolean {
+  if (task.status === 'Completed' || !task.deadlineDate) return false;
+  if (classification !== undefined) {
+    return classification === 'Overdue' ||
+      classification === 'Critical' ||
+      classification === 'At Risk';
+  }
+  if (isTaskOverdue(task, now)) return true;
+  const deadline = new Date(`${task.deadlineDate}T${task.deadlineTime ?? '23:59'}:00`);
+  const hoursUntilDeadline = (deadline.getTime() - now.getTime()) / (60 * 60 * 1000);
+  return hoursUntilDeadline >= 0 && hoursUntilDeadline <= 72;
 }
 
 export function getUpcomingTasks(tasks: Task[], now: Date = new Date()): Task[] {

@@ -3,16 +3,16 @@ import { CheckCircle2, Clock3, Pause, Play, RotateCcw, Timer } from 'lucide-reac
 import { useApp } from '../state/AppContext';
 import type { FocusSessionRecord } from '../types/domain';
 import { getTodayDateString } from '../utils/date';
-import { getRemainingSeconds, getTimerDurationSeconds } from '../utils/focusTimer';
+import {
+  getRemainingSeconds,
+  getResetFocusDurationSeconds,
+  getTimerDurationSeconds,
+  RESET_FOCUS_MINUTES,
+} from '../utils/focusTimer';
+import { FliqloClock } from '../components/focus/FliqloClock';
 
 type TimerStatus = 'idle' | 'running' | 'paused' | 'complete';
 type TimerKind = 'focus' | 'break';
-
-function formatClock(totalSeconds: number): string {
-  const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
-  const seconds = (totalSeconds % 60).toString().padStart(2, '0');
-  return `${minutes}:${seconds}`;
-}
 
 function createSessionId(): string {
   return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
@@ -127,16 +127,19 @@ export const FocusModePage: React.FC = () => {
 
   const resetTimer = () => {
     setStatus('idle');
+    setKind('focus');
     setDeadlineMs(null);
-    setRemainingSeconds(getTimerDurationSeconds(
-      kind,
-      durationMinutes,
-      settings.focus.breakLengthMinutes
-    ));
+    setDurationMinutes(RESET_FOCUS_MINUTES);
+    setRemainingSeconds(getResetFocusDurationSeconds());
     sessionRef.current = null;
     completionHandled.current = false;
     setNotice('');
     setSaveError('');
+    if (settings.focus.sessionLengthMinutes !== RESET_FOCUS_MINUTES) {
+      void updateSettings({
+        focus: { ...settings.focus, sessionLengthMinutes: RESET_FOCUS_MINUTES },
+      });
+    }
   };
 
   const timerLength = getTimerDurationSeconds(
@@ -161,30 +164,45 @@ export const FocusModePage: React.FC = () => {
         </div>
       </header>
 
-      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(280px,0.8fr)]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900 sm:p-10">
-          <div className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            {kind === 'break' ? 'Break' : 'Focus session'} · {status === 'paused' ? 'Paused' : status === 'complete' ? 'Complete' : status === 'running' ? 'In progress' : 'Ready'}
-          </div>
-          <div role="timer" aria-live="off" className="my-7 font-mono text-6xl font-semibold tracking-tight text-slate-900 dark:text-slate-100 sm:text-8xl">
-            {formatClock(remainingSeconds)}
-          </div>
-          <div className="mx-auto h-2 max-w-md overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+      <section className="grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.75fr)]">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 text-center dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+          <FliqloClock
+            totalSeconds={remainingSeconds}
+            running={status === 'running'}
+            modeLabel={kind === 'break' ? 'Break Timer' : 'Focus Watch'}
+            statusLabel={
+              status === 'paused'
+                ? 'Paused'
+                : status === 'complete'
+                  ? 'Complete'
+                  : status === 'running'
+                    ? 'Running'
+                    : 'Ready'
+            }
+          />
+          <div className="mx-auto mt-5 h-2 max-w-xl overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div className="h-full rounded-full bg-indigo-600 transition-[width]" style={{ width: `${Math.min(100, Math.max(0, progress))}%` }} />
           </div>
-          <div className="mt-7 flex flex-wrap justify-center gap-2">
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
             {status === 'running' ? (
-              <button type="button" onClick={pauseTimer} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Pause className="h-4 w-4" />Pause</button>
+              <button type="button" onClick={pauseTimer} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white cursor-pointer"><Pause className="h-4 w-4" />Pause</button>
             ) : status === 'paused' ? (
-              <button type="button" onClick={resumeTimer} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />Resume</button>
+              <button type="button" onClick={resumeTimer} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white cursor-pointer"><Play className="h-4 w-4" />Resume</button>
             ) : status === 'complete' && kind === 'focus' ? (
-              <button type="button" onClick={() => startTimer('break')} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />Start break ({settings.focus.breakLengthMinutes} min)</button>
+              <button type="button" onClick={() => startTimer('break')} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white cursor-pointer"><Play className="h-4 w-4" />Start break ({settings.focus.breakLengthMinutes} min)</button>
             ) : status === 'complete' && kind === 'break' ? (
-              <button type="button" onClick={() => startTimer('focus')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />Start focus</button>
+              <button type="button" onClick={() => startTimer('focus')} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white cursor-pointer"><Play className="h-4 w-4" />Start focus</button>
             ) : (
-              <button type="button" onClick={() => startTimer(kind)} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white"><Play className="h-4 w-4" />{kind === 'break' ? 'Start break' : 'Start focus'}</button>
+              <button type="button" onClick={() => startTimer(kind)} className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white cursor-pointer"><Play className="h-4 w-4" />{kind === 'break' ? 'Start break' : 'Start focus'}</button>
             )}
-            <button type="button" onClick={resetTimer} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium dark:border-slate-700"><RotateCcw className="h-4 w-4" />Reset</button>
+            <button
+              type="button"
+              onClick={resetTimer}
+              title="Reset timer to 20 minutes"
+              className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <RotateCcw className="h-4 w-4" />Reset (20m)
+            </button>
           </div>
           {notice && <p role="status" className="mt-4 text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
           {saveError && <p role="alert" className="mt-4 text-sm text-rose-600 dark:text-rose-400">{saveError}</p>}

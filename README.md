@@ -1,6 +1,6 @@
 # ORBIT
 
-A local-first productivity workspace for tasks, projects, deadlines, daily planning, workload, analytics, historical records, and focus sessions. Application data stays in browser storage; there is no account or cloud sync.
+A local-first personal productivity workspace for tasks, projects, deadlines, daily planning, workload, analytics, historical records, and focus sessions. No account or cloud configuration is required for local testing.
 
 ## Features
 
@@ -17,7 +17,7 @@ A local-first productivity workspace for tasks, projects, deadlines, daily plann
 - React 19 and TypeScript, built with Vite and Tailwind CSS.
 - `src/App.tsx` provides the application shell and page navigation; `src/state/AppContext.tsx` coordinates shared state and UI actions.
 - `src/pages` contains feature pages; `src/components` contains reusable layout, task, project, category, and notification UI.
-- `src/storage/repository.ts` owns application data operations. `src/storage/indexedDbAdapter.ts` is the primary durable store and `src/storage/localStorageAdapter.ts` is the compatibility fallback when IndexedDB is unavailable.
+- `src/storage/repository.ts` owns application data operations. `src/storage/indexedDbAdapter.ts` is the primary durable store and `src/storage/localStorageAdapter.ts` is used when IndexedDB is unavailable.
 - `src/types/domain.ts` defines persisted records. Task event history is append-only; daily records are date snapshots; completed focus sessions are separate records.
 - `public/manifest.webmanifest`, `public/icon.svg`, and `public/sw.js` provide PWA metadata, icon, offline caching, and notification event handling.
 - `tests` contains Node test suites for Phases 2–7. Tests bundle the TypeScript sources with esbuild before running.
@@ -54,11 +54,11 @@ The PWA manifest requests a standalone window. The service worker caches the app
 
 In Settings, enable notifications and grant browser permission. Use **Test Notification** to verify browser notification access. In-app notifications work while the app is open. Windows/Edge/Chrome desktop notifications require browser permission and may be affected by Windows Focus Assist, battery settings, and browser background-app policies.
 
-This local-first application does not use a Web Push server. A fully closed browser cannot be woken to deliver scheduled notifications. Periodic background sync is browser-dependent and best-effort; do not rely on it for critical reminders.
+The application does not use a Web Push server. A fully closed browser cannot be woken to deliver scheduled notifications. Periodic background sync is browser-dependent and best-effort; do not rely on it for critical reminders.
 
 ## Data storage, export, and restore
 
-Records are stored in the browser's IndexedDB database, with Local Storage used only when IndexedDB is unavailable. Data is specific to the browser profile and device; clearing browser site data, using a private window, or moving to another browser can remove or hide it. Offline edits are written locally and are not queued for cloud synchronization.
+Records are stored in the current browser profile on this PC using IndexedDB, with Local Storage used only when IndexedDB is unavailable. No login, Supabase URL, API key, or network connection is required for local testing. Data is specific to this browser profile and local site origin; clearing browser site data, using a private window, or switching browsers can remove or hide it.
 
 In **Settings → Local-First Data Persistence**:
 
@@ -84,3 +84,4 @@ Backups are not encrypted. Store them somewhere private, and verify an export is
 - PWA installation, offline storage quota, periodic sync, and desktop notifications depend on the browser and Windows policies.
 - Backup downloads can be blocked by browser download settings; verify that the safety backup file was downloaded before proceeding with a restore.
 - Cross-device synchronization and server-side backups are intentionally not provided.
+- Account login and cloud sync are deferred until deployment.

@@ -150,14 +150,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
           {settings.theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
         </button>
 
-        <button
+        {(activePage !== 'dashboard' || settings.dashboard.hiddenWidgets.includes('welcome')) && <button
           type="button"
           onClick={() => openCreateTaskModal()}
           className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span className="hidden sm:inline">New Task</span>
-        </button>
+          <span className="hidden sm:inline">Add Task</span>
+        </button>}
       </div>
     </header>
   );

@@ -651,8 +651,8 @@ export const SettingsPage: React.FC = () => {
               already-sent alerts.
             </li>
             <li>
-              <strong>When Browser Is Fully Closed:</strong> Because this app is 100% local-first with
-              no external Web Push server, notifications cannot wake a completely terminated browser
+              <strong>When Browser Is Fully Closed:</strong> Because this app does not use an external
+              Web Push server, notifications cannot wake a completely terminated browser
               process. Install as a Windows Edge/Chrome PWA and keep background apps enabled if you
               want persistent background checks.
             </li>
@@ -989,15 +989,15 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Local Data & Backup */}
+      {/* Account Data & Backup */}
       <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">
-              Local-First Data Persistence
+              Account Workspace & Backup
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              All workspace records are persisted locally on your machine with zero cloud dependency.
+              All workspace records are stored in this browser on your PC. Export a backup before restoring or clearing data.
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">

@@ -17,7 +17,13 @@ import type {
 import type { StorageAdapter, StorageMeta, StorageState } from '../src/storage/types';
 import { createCsv } from '../src/utils/csvExport';
 import { validateBackup } from '../src/utils/backup';
-import { getRemainingSeconds, getTimerDurationSeconds } from '../src/utils/focusTimer';
+import {
+  getRemainingSeconds,
+  getResetFocusDurationSeconds,
+  getTimerDurationSeconds,
+  RESET_FOCUS_MINUTES,
+} from '../src/utils/focusTimer';
+import { isImportantTask } from '../src/utils/metrics';
 import { LocalStorageAdapter } from '../src/storage/localStorageAdapter';
 
 class MemoryAdapter implements StorageAdapter {
@@ -84,6 +90,71 @@ test('focus timer remaining time clamps at zero and rounds partial seconds up', 
 test('focus timer reset duration matches the active focus or break configuration', () => {
   assert.equal(getTimerDurationSeconds('focus', 25, 5), 1500);
   assert.equal(getTimerDurationSeconds('break', 25, 5), 300);
+  assert.equal(RESET_FOCUS_MINUTES, 20);
+  assert.equal(getResetFocusDurationSeconds(), 1200);
+});
+
+test('dashboard importance follows approaching deadlines rather than a manual priority flag', () => {
+  const now = new Date(2026, 11, 11, 12, 0, 0);
+  const baseTask: Task = {
+    id: 't1',
+    title: 'Sample',
+    description: '',
+    categoryId: null,
+    projectId: null,
+    priority: 'Low',
+    status: 'Not Started',
+    createdAt: '2026-12-01T00:00:00.000Z',
+    updatedAt: '2026-12-01T00:00:00.000Z',
+    startDate: null,
+    plannedDate: null,
+    deadlineDate: null,
+    deadlineTime: null,
+    estimatedDurationMinutes: 30,
+    actualDurationMinutes: null,
+    reminder: { enabled: false, offsetMinutes: null, customDateTime: null, channel: 'none' },
+    reminders: [],
+    notes: '',
+    tags: [],
+    isTodaysFocus: false,
+    completedAt: null,
+  };
+
+  assert.equal(isImportantTask(baseTask), false);
+  assert.equal(isImportantTask({ ...baseTask, priority: 'Medium' }), false);
+  assert.equal(isImportantTask({ ...baseTask, priority: 'High' }), false);
+  assert.equal(isImportantTask({ ...baseTask, priority: 'Critical' }), false);
+  assert.equal(isImportantTask({ ...baseTask, isTodaysFocus: true }), false);
+  assert.equal(isImportantTask(baseTask, 'Overdue'), false);
+  assert.equal(
+    isImportantTask({ ...baseTask, deadlineDate: '2026-12-10' }, 'Overdue'),
+    true
+  );
+  assert.equal(
+    isImportantTask({ ...baseTask, deadlineDate: '2026-12-12' }, 'At Risk'),
+    true
+  );
+  assert.equal(
+    isImportantTask({ ...baseTask, deadlineDate: '2026-12-30' }, 'On Track'),
+    false
+  );
+  assert.equal(
+    isImportantTask({ ...baseTask, deadlineDate: '2026-12-12' }, undefined, now),
+    true
+  );
+  assert.equal(
+    isImportantTask({ ...baseTask, deadlineDate: '2026-12-30' }, undefined, now),
+    false
+  );
+  assert.equal(
+    isImportantTask({
+      ...baseTask,
+      priority: 'Critical',
+      deadlineDate: '2026-12-10',
+      status: 'Completed',
+    }, 'Overdue'),
+    false
+  );
 });
 
 test('completed focus sessions persist once and restore from JSON snapshots', async () => {
