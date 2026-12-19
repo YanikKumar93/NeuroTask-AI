@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Menu, Moon, Plus, Search, Sun, Tag } from 'lucide-react';
+import { LogOut, Menu, Moon, Plus, Search, Sun, Tag } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
+import { useAuth } from '../../auth/AuthContext';
 import type { AppPage } from '../../types/domain';
 import { NotificationBellPopover } from '../notifications/NotificationCenter';
 
 const PAGE_META: Record<AppPage, { title: string; subtitle: string }> = {
   dashboard: {
-    title: 'Good morning, Alex',
+    title: 'Dashboard',
     subtitle: 'Your neural command center is synced and prioritized.',
   },
   radar: {
@@ -45,6 +46,10 @@ const PAGE_META: Record<AppPage, { title: string; subtitle: string }> = {
     title: 'Focus Mode',
     subtitle: 'Fliqlo split-flap watch with persistent focus session logging.',
   },
+  goals: {
+    title: 'Goals',
+    subtitle: 'Track longer-term outcomes, milestones, and linked work.',
+  },
   settings: {
     title: 'Settings',
     subtitle: 'Notifications, categories, workspace preferences, and local data backup.',
@@ -66,7 +71,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
     settings,
     updateSettings,
   } = useApp();
+  const { enabled: authEnabled, session, signOut } = useAuth();
   const [online, setOnline] = useState(() => navigator.onLine);
+  const [signOutError, setSignOutError] = useState<string | null>(null);
 
   useEffect(() => {
     const update = () => setOnline(navigator.onLine);
@@ -92,6 +99,17 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
       setActivePage('tasks');
     }
   };
+  const handleSignOut = async () => {
+    setSignOutError(null);
+    try {
+      await signOut();
+    } catch (error) {
+      setSignOutError(error instanceof Error ? error.message : 'Unable to sign out.');
+    }
+  };
+  const profileName = session?.user.email?.split('@')[0] || 'Yanik';
+  const profileLabel = session?.user.email ?? profileName;
+  const initials = profileLabel.split('@')[0].split(/[._-]/).filter(Boolean).slice(0, 2).map((part) => part[0].toUpperCase()).join('');
 
   return (
     <header className="pcc-header h-16 shrink-0 border-b px-4 sm:px-6 flex items-center justify-between gap-4">
@@ -117,7 +135,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
               </span>
             )}
             <h1 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-[#F1F5F2] truncate">
-              {activePage === 'dashboard' ? 'Good morning, Alex' : meta.title}
+              {activePage === 'dashboard' ? `Good morning, ${profileName}` : meta.title}
             </h1>
             <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/10 text-violet-600 dark:text-cyan-300 border border-violet-500/20">
               {todayLabel}
@@ -125,7 +143,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
           </div>
           <p className="hidden sm:block text-xs text-slate-500 dark:text-[#A7B0AC] truncate">
             {activePage === 'dashboard'
-              ? `Good morning, Alex · ${todayLabel}`
+              ? `Good morning, ${profileName} · ${todayLabel}`
               : meta.subtitle}
           </p>
         </div>
@@ -175,18 +193,31 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
           <span className="hidden sm:inline">Quick Add Task</span>
         </button>
 
+        {authEnabled && (
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            title={`Sign out ${profileLabel}`}
+            aria-label={`Sign out ${profileLabel}`}
+            className="p-2 rounded-xl border border-emerald-500/20 bg-[#1A2823] text-[#A7B0AC] hover:text-rose-300 hover:border-rose-400/40"
+          >
+            <LogOut className="h-4 w-4" />
+          </button>
+        )}
+
         {/* User Profile Avatar */}
         <button
           type="button"
           onClick={() => setActivePage('settings')}
-          title="Alex · Workspace Settings"
-          aria-label="Alex profile"
-          className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 p-[2px] cursor-pointer shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.3)]"
+          title={`${profileLabel} · Workspace Settings`}
+          aria-label={`${profileLabel} profile`}
+          className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 p-[2px] cursor-pointer shrink-0 shadow-[0_0_16px_rgba(109,40,217,0.24)]"
         >
           <span className="w-full h-full rounded-full bg-[#121C19] text-[#F1F5F2] text-xs font-bold flex items-center justify-center">
-            AL
+            {initials || 'AL'}
           </span>
         </button>
+        {signOutError && <span role="alert" className="max-w-40 text-[11px] text-rose-300">{signOutError}</span>}
       </div>
     </header>
   );

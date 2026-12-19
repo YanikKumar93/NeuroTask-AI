@@ -8,6 +8,7 @@ import type {
   NotificationLogEntry,
   PersistedSnapshot,
   Project,
+  ProductivityGoal,
   Task,
 } from '../types/domain';
 import { mergeAppSettings } from './indexedDbAdapter';
@@ -22,6 +23,7 @@ const KEYS = {
   dailyPlans: 'pcc_v3_daily_plans',
   dailyProductivityRecords: 'pcc_v4_daily_productivity_records',
   focusSessions: 'pcc_v5_focus_sessions',
+  goals: 'pcc_v6_goals',
   settings: 'pcc_v1_settings',
   meta: 'pcc_v1_meta',
 } as const;
@@ -69,6 +71,7 @@ export class LocalStorageAdapter implements StorageAdapter {
         []
       ),
       focusSessions: readJson<FocusSessionRecord[]>(KEYS.focusSessions, []),
+      goals: readJson<ProductivityGoal[]>(KEYS.goals, []),
       settings: mergeAppSettings(defaultSettings, storedSettings),
       meta: readJson<StorageMeta | null>(KEYS.meta, null),
     };
@@ -111,6 +114,10 @@ export class LocalStorageAdapter implements StorageAdapter {
     writeJson(KEYS.focusSessions, sessions);
   }
 
+  async saveGoals(goals: ProductivityGoal[]): Promise<void> {
+    writeJson(KEYS.goals, goals);
+  }
+
   async saveSettings(settings: AppSettings): Promise<void> {
     writeJson(KEYS.settings, settings);
   }
@@ -128,6 +135,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     await this.saveDailyPlans(snapshot.dailyPlans ?? []);
     await this.saveDailyProductivityRecords(snapshot.dailyProductivityRecords ?? []);
     await this.saveFocusSessions(snapshot.focusSessions ?? []);
+    await this.saveGoals(snapshot.goals ?? []);
     await this.saveSettings(snapshot.settings);
     await this.saveMeta(meta);
   }

@@ -9,11 +9,13 @@ import React, {
 } from 'react';
 import {
   evaluateAndDispatchNotifications,
+  dispatchNotificationCandidate,
   getNotificationEnvironmentStatus,
   registerNotificationServiceWorker,
   requestDesktopPermission,
   sendTestNotification,
   type NotificationEnvironmentStatus,
+  type CandidateNotification,
 } from '../services/notificationEngine';
 import { repository } from '../storage/repository';
 import { DEFAULT_SETTINGS } from '../storage/seedData';
@@ -27,6 +29,9 @@ import type {
   DailyPlan,
   DailyProductivityRecord,
   FocusSessionRecord,
+  GoalCreateInput,
+  GoalUpdateInput,
+  ProductivityGoal,
   DailySummaryReport,
   DashboardStats,
   DeadlineOverviewBuckets,
@@ -83,7 +88,7 @@ interface RescheduleModalState {
 interface AppContextValue {
   loading: boolean;
   error: string | null;
-  storageKind: 'indexeddb' | 'localstorage';
+  storageKind: 'indexeddb' | 'localstorage' | 'supabase';
   tasks: Task[];
   projects: Project[];
   categories: Category[];
@@ -92,6 +97,7 @@ interface AppContextValue {
   dailyPlans: DailyPlan[];
   dailyProductivityRecords: DailyProductivityRecord[];
   focusSessions: FocusSessionRecord[];
+  goals: ProductivityGoal[];
   unreadNotificationCount: number;
   inAppToasts: NotificationLogEntry[];
   dismissToast: (id: string) => void;
@@ -165,6 +171,10 @@ interface AppContextValue {
   removeDailyGoal: (dateStr: string, goalId: string) => Promise<void>;
   saveDailyProductivityRecord: (dateStr: string) => Promise<DailyProductivityRecord>;
   addFocusSession: (session: FocusSessionRecord) => Promise<FocusSessionRecord>;
+  notifyUser: (candidate: Omit<CandidateNotification, 'preferredChannel'>) => Promise<NotificationLogEntry>;
+  createGoal: (input: GoalCreateInput) => Promise<ProductivityGoal>;
+  updateGoal: (id: string, patch: GoalUpdateInput) => Promise<ProductivityGoal>;
+  deleteGoal: (id: string) => Promise<void>;
 
   createCategory: (input: CategoryCreateInput) => Promise<Category>;
   updateCategory: (id: string, patch: CategoryUpdateInput) => Promise<Category>;
@@ -186,7 +196,7 @@ const AppContext = createContext<AppContextValue | null>(null);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [storageKind, setStorageKind] = useState<'indexeddb' | 'localstorage'>('indexeddb');
+  const [storageKind, setStorageKind] = useState<'indexeddb' | 'localstorage' | 'supabase'>('indexeddb');
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -196,6 +206,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dailyPlans, setDailyPlans] = useState<DailyPlan[]>([]);
   const [dailyProductivityRecords, setDailyProductivityRecords] = useState<DailyProductivityRecord[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSessionRecord[]>([]);
+  const [goals, setGoals] = useState<ProductivityGoal[]>([]);
   const [inAppToasts, setInAppToasts] = useState<NotificationLogEntry[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [notificationEnv, setNotificationEnv] = useState<NotificationEnvironmentStatus>(() =>
@@ -242,6 +253,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setDailyPlans(snap.dailyPlans);
     setDailyProductivityRecords(snap.dailyProductivityRecords ?? []);
     setFocusSessions(snap.focusSessions ?? []);
+    setGoals(snap.goals ?? []);
     setSettings(snap.settings);
     setStorageKind(repository.getStorageKind());
   }, []);
@@ -270,6 +282,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [syncFromRepo]
   );
 
+  const notifyUser = useCallback(
+    async (candidate: Omit<CandidateNotification, 'preferredChannel'>) => {
+      const currentSettings = repository.getSnapshot().settings;
+      return dispatchNotificationCandidate({
+        ...candidate,
+        preferredChannel: currentSettings.notifications.enabled
+          ? currentSettings.notifications.defaultReminderChannel
+          : 'in-app',
+      }, currentSettings, pushToast, persistNotificationLog, (taskId) => setSelectedTaskId(taskId));
+    },
+    [persistNotificationLog, pushToast]
+  );
+
   const runNotificationCheckRef = useRef<() => Promise<void>>(async () => {});
 
   const runNotificationCheck = useCallback(async () => {
@@ -277,6 +302,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const snap = repository.getSnapshot();
     await evaluateAndDispatchNotifications({
       tasks: snap.tasks,
+      dailyPlans: snap.dailyPlans,
       settings: snap.settings,
       existingLogs: snap.notificationLogs,
       onInAppToast: pushToast,
@@ -372,11 +398,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyTheme();
     root.dataset.accent = settings.accentColor;
     root.style.setProperty('--pcc-accent', {
-      indigo: '#10B981',
-      blue: '#2DD4BF',
-      teal: '#2DD4BF',
-      rose: '#F43F5E',
-      amber: '#F59E0B',
+      indigo: '#6D28D9',
+      blue: '#2563EB',
+      teal: '#38BDF8',
+      rose: '#8B5CF6',
+      amber: '#3B82F6',
     }[settings.accentColor]);
     if (settings.theme === 'system') {
       media.addEventListener('change', applyTheme);
@@ -617,6 +643,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return saved;
   }, [syncFromRepo]);
 
+  const createGoal = useCallback(async (input: GoalCreateInput) => {
+    const goal = await repository.createGoal(input);
+    syncFromRepo();
+    return goal;
+  }, [syncFromRepo]);
+
+  const updateGoal = useCallback(async (id: string, patch: GoalUpdateInput) => {
+    const goal = await repository.updateGoal(id, patch);
+    syncFromRepo();
+    return goal;
+  }, [syncFromRepo]);
+
+  const deleteGoal = useCallback(async (id: string) => {
+    await repository.deleteGoal(id);
+    syncFromRepo();
+  }, [syncFromRepo]);
+
   const createCategory = useCallback(
     async (input: CategoryCreateInput) => {
       const created = await repository.createCategory(input);
@@ -728,6 +771,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     dailyPlans,
     dailyProductivityRecords,
     focusSessions,
+    goals,
     unreadNotificationCount,
     inAppToasts,
     dismissToast,
@@ -786,6 +830,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     removeDailyGoal,
     saveDailyProductivityRecord,
     addFocusSession,
+    notifyUser,
+    createGoal,
+    updateGoal,
+    deleteGoal,
     createCategory,
     updateCategory,
     deleteCategory,

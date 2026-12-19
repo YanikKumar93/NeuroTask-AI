@@ -17,6 +17,26 @@ export interface TaskReminderItem {
   enabled: boolean;
 }
 
+export interface GoalMilestone {
+  id: string;
+  title: string;
+  dueDate: string | null;
+  completedAt: string | null;
+}
+
+export interface ProductivityGoal {
+  id: string;
+  title: string;
+  description: string;
+  targetDate: string | null;
+  milestones: GoalMilestone[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type GoalCreateInput = Omit<ProductivityGoal, 'id' | 'createdAt' | 'updatedAt'>;
+export type GoalUpdateInput = Partial<GoalCreateInput>;
+
 /** Legacy Phase 1 single-reminder shape kept optional for backward-compatible migration. */
 export interface ReminderConfig {
   enabled: boolean;
@@ -47,6 +67,8 @@ export interface Task {
   tags: string[];
   isTodaysFocus: boolean;
   completedAt: string | null;
+  dependsOnTaskIds?: string[];
+  goalId?: string | null;
 }
 
 export type TaskCreateInput = Omit<
@@ -119,7 +141,12 @@ export type HistoryEventType =
   | 'project_deleted'
   | 'category_created'
   | 'category_updated'
-  | 'category_deleted';
+  | 'category_deleted'
+  | 'task_dependency_changed'
+  | 'goal_created'
+  | 'goal_updated'
+  | 'goal_deleted'
+  | 'goal_milestone_updated';
 
 export interface HistoricalTaskSnapshot {
   id: string;
@@ -139,13 +166,15 @@ export interface HistoricalTaskSnapshot {
   isTodaysFocus: boolean;
   completedAt: string | null;
   createdAt: string;
+  dependsOnTaskIds?: string[];
+  goalId?: string | null;
 }
 
 export interface HistoryEvent {
   id: string;
   timestamp: string;
   type: HistoryEventType;
-  entityType: 'task' | 'project' | 'category' | 'daily_plan';
+  entityType: 'task' | 'project' | 'category' | 'daily_plan' | 'goal';
   entityId: string;
   entityTitle: string;
   previousValue?: string | number | boolean | null;
@@ -176,6 +205,7 @@ export type AppPage =
   | 'analytics'
   | 'history'
   | 'focus'
+  | 'goals'
   | 'settings';
 
 export type TaskSortField =
@@ -237,6 +267,9 @@ export interface DeadlineOverviewBuckets {
 
 export type NotificationCategoryType =
   | 'task_reminder'
+  | 'scheduled_task_reminder'
+  | 'focus_session_completed'
+  | 'workload_warning'
   | 'daily_morning_summary'
   | 'upcoming_deadlines_summary'
   | 'overdue_reminder'
@@ -256,11 +289,13 @@ export interface NotificationSettings {
   };
   types: {
     taskReminders: boolean;
+    scheduledTaskReminders: boolean;
     dailyMorningSummary: boolean;
     morningSummaryTime: string;
     upcomingDeadlinesSummary: boolean;
     upcomingSummaryTime: string;
     overdueReminders: boolean;
+    workloadWarnings: boolean;
     endOfDaySummary: boolean;
     endOfDaySummaryTime: string;
   };
@@ -464,5 +499,6 @@ export interface PersistedSnapshot {
   dailyPlans: DailyPlan[];
   dailyProductivityRecords?: DailyProductivityRecord[];
   focusSessions?: FocusSessionRecord[];
+  goals?: ProductivityGoal[];
   settings: AppSettings;
 }

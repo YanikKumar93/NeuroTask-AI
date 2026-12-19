@@ -1,10 +1,17 @@
-import type { FocusSessionRecord, PersistedSnapshot } from '../types/domain';
+import type { FocusSessionRecord, PersistedSnapshot, ProductivityGoal } from '../types/domain';
 
 const REQUIRED_ARRAYS = ['tasks', 'categories'] as const;
-const OPTIONAL_ARRAYS = ['projects', 'historyEvents', 'notificationLogs', 'dailyPlans'] as const;
+const OPTIONAL_ARRAYS = ['projects', 'historyEvents', 'notificationLogs', 'dailyPlans', 'goals'] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isValidDateOnly(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
 function validateIds(value: unknown, label: string): void {
@@ -45,9 +52,36 @@ function validateTaskRecords(tasks: unknown[]): void {
       typeof raw.description !== 'string' ||
       typeof raw.notes !== 'string' ||
       !Array.isArray(raw.tags) ||
-      raw.tags.some((tag) => typeof tag !== 'string')) {
+      raw.tags.some((tag) => typeof tag !== 'string') ||
+      (raw.dependsOnTaskIds !== undefined &&
+        (!Array.isArray(raw.dependsOnTaskIds) || raw.dependsOnTaskIds.some((id) => typeof id !== 'string'))) ||
+      (raw.goalId !== undefined && raw.goalId !== null && typeof raw.goalId !== 'string')) {
       throw new Error(`Backup tasks[${index}] is invalid.`);
     }
+  }
+}
+
+function validateGoals(goals: unknown[]): asserts goals is ProductivityGoal[] {
+  validateIds(goals, 'goals');
+  for (const [index, raw] of goals.entries()) {
+    if (!isRecord(raw) ||
+      typeof raw.title !== 'string' ||
+      raw.title.trim().length === 0 ||
+      typeof raw.description !== 'string' ||
+      !Array.isArray(raw.milestones) ||
+      (raw.targetDate !== null && !isValidDateOnly(raw.targetDate)) ||
+      raw.milestones.some((milestone) =>
+        !isRecord(milestone) ||
+        typeof milestone.id !== 'string' ||
+        typeof milestone.title !== 'string' ||
+        milestone.title.trim().length === 0 ||
+        (milestone.dueDate !== null && !isValidDateOnly(milestone.dueDate)) ||
+        (milestone.completedAt !== null &&
+          (typeof milestone.completedAt !== 'string' || !Number.isFinite(Date.parse(milestone.completedAt))))
+      )) {
+      throw new Error(`Backup goals[${index}] is invalid.`);
+    }
+    validateIds(raw.milestones, `goals[${index}].milestones`);
   }
 }
 
@@ -79,7 +113,7 @@ function isFocusSession(value: unknown): value is FocusSessionRecord {
 
 export function validateBackup(input: unknown): asserts input is PersistedSnapshot {
   if (!isRecord(input)) throw new Error('Backup must be a JSON object.');
-  if (typeof input.version !== 'number' || !Number.isInteger(input.version) || input.version < 1 || input.version > 5) {
+  if (typeof input.version !== 'number' || !Number.isInteger(input.version) || input.version < 1 || input.version > 6) {
     throw new Error('Backup version is missing or unsupported.');
   }
   const arrays = new Map<string, unknown[]>();
@@ -104,12 +138,43 @@ export function validateBackup(input: unknown): asserts input is PersistedSnapsh
     validateNamedRecords(arrays.get('projects')!, 'projects');
   }
   validateIds(arrays.get('categories')!, 'categories');
+  if (arrays.has('goals')) validateGoals(arrays.get('goals')!);
   validateNamedRecords(arrays.get('categories')!, 'categories');
   if (arrays.has('historyEvents')) validateIds(arrays.get('historyEvents')!, 'historyEvents');
   if (arrays.has('notificationLogs')) validateIds(arrays.get('notificationLogs')!, 'notificationLogs');
   validateTaskRecords(tasks);
   const knownCategories = new Set(arrays.get('categories')!.map((item) => (item as Record<string, unknown>).id));
   const knownProjects = new Set((arrays.get('projects') ?? []).map((item) => (item as Record<string, unknown>).id));
+  const knownGoals = new Set((arrays.get('goals') ?? []).map((item) => (item as Record<string, unknown>).id));
+  const taskIds = new Set(tasks.map((item) => (item as Record<string, unknown>).id));
+  const dependenciesByTaskId = new Map<string, string[]>();
+  for (const [index, raw] of tasks.entries()) {
+    const task = raw as Record<string, unknown>;
+    const dependencies = Array.isArray(task.dependsOnTaskIds) ? task.dependsOnTaskIds as string[] : [];
+    if (new Set(dependencies).size !== dependencies.length ||
+      dependencies.some((id) => id === task.id || !taskIds.has(id))) {
+      throw new Error(`Backup tasks[${index}] has invalid dependencies.`);
+    }
+    if (typeof task.goalId === 'string' && !knownGoals.has(task.goalId)) {
+      throw new Error(`Backup tasks[${index}] refers to a missing goal.`);
+    }
+    dependenciesByTaskId.set(task.id as string, dependencies);
+  }
+  const checked = new Set<string>();
+  const visiting = new Set<string>();
+  const visitDependencies = (taskId: string): void => {
+    if (visiting.has(taskId)) throw new Error('Backup task dependencies contain a cycle.');
+    if (checked.has(taskId)) return;
+    visiting.add(taskId);
+    for (const dependencyId of dependenciesByTaskId.get(taskId) ?? []) {
+      visitDependencies(dependencyId);
+    }
+    visiting.delete(taskId);
+    checked.add(taskId);
+  };
+  for (const taskId of dependenciesByTaskId.keys()) {
+    visitDependencies(taskId);
+  }
   for (const [index, raw] of tasks.entries()) {
     const task = raw as Record<string, unknown>;
     if (typeof task.categoryId === 'string' && !knownCategories.has(task.categoryId)) {

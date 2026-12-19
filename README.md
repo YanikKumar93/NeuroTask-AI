@@ -1,87 +1,93 @@
-# ORBIT
+# NeuroTask AI
 
-A local-first personal productivity workspace for tasks, projects, deadlines, daily planning, workload, analytics, historical records, and focus sessions. No account or cloud configuration is required for local testing.
+NeuroTask AI is a responsive productivity workspace for tasks, deadlines, daily planning, calendar and workload views, goals, focus sessions, analytics, notifications, and AI-assisted scheduling. It preserves a local-only mode and can be configured for Supabase accounts and cloud persistence.
 
-## Features
+## Architecture
 
-- Task, project, and category management with priorities, statuses, deadlines, reminders, and task history.
-- Daily Planner, month/week/day/deadline/workload calendar views, daily goals, workload estimates, and user-approved rescheduling.
-- Deadline Radar, local notification preferences, analytics, and daily/weekly/monthly productivity history.
-- Personalizable dashboard, light/dark/system appearance, task defaults, planner preferences, and workload settings.
-- Pomodoro-style focus timer with configurable focus/break lengths, optional task association, and durable completed-session history.
-- JSON backup and restore, and CSV downloads for tasks, projects, categories, task events, daily records, and focus sessions.
-- Installable PWA with an offline application shell and cached production assets.
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS, Recharts, and Framer Motion.
+- **API:** Node.js and Express in `server/`. The API validates Supabase access tokens and uses the caller's token for database access, so Supabase Row Level Security remains active.
+- **Authentication and database:** Supabase Auth and PostgreSQL. SQL schema and RLS policies are in `supabase/migrations/`.
+- **AI:** Google Gemini API through the official `@google/genai` Node.js SDK. Gemini credentials are read only by the Express backend from `GEMINI_API_KEY` and must never be placed in a `VITE_*` variable.
+- **Persistence:** When Supabase frontend settings are present, the existing repository uses the authenticated API adapter. Without them, the existing IndexedDB-first/localStorage-fallback mode continues to work.
+- **Domain logic:** `src/storage/repository.ts` owns app operations; `src/state/AppContext.tsx` synchronizes application state; `src/services/` contains AI workflow and notification logic.
 
-## Technology and architecture
+All cloud tables are scoped to `auth.uid()` by RLS. The browser uses only the Supabase publishable/anon key; this application does not need a service-role key.
 
-- React 19 and TypeScript, built with Vite and Tailwind CSS.
-- `src/App.tsx` provides the application shell and page navigation; `src/state/AppContext.tsx` coordinates shared state and UI actions.
-- `src/pages` contains feature pages; `src/components` contains reusable layout, task, project, category, and notification UI.
-- `src/storage/repository.ts` owns application data operations. `src/storage/indexedDbAdapter.ts` is the primary durable store and `src/storage/localStorageAdapter.ts` is used when IndexedDB is unavailable.
-- `src/types/domain.ts` defines persisted records. Task event history is append-only; daily records are date snapshots; completed focus sessions are separate records.
-- `public/manifest.webmanifest`, `public/icon.svg`, and `public/sw.js` provide PWA metadata, icon, offline caching, and notification event handling.
-- `tests` contains Node test suites for Phases 2–7. Tests bundle the TypeScript sources with esbuild before running.
+## Local development
 
-## Install and run
+1. Install Node.js 20 or newer.
+2. Install dependencies:
 
-Install Node.js LTS, open PowerShell in the project directory, and run:
+   ```powershell
+   npm.cmd install
+   ```
 
-```powershell
-npm.cmd install
-npm.cmd run dev
+3. Optional cloud setup: copy `.env.example` to `.env` and set the Supabase project URL and publishable/anon key in both the `VITE_*` frontend variables and the backend variables. Never add real secrets to Git.
+4. Run both the Vite frontend and Express API:
+
+   ```powershell
+   npm.cmd run dev
+   ```
+
+   Open the Vite URL (normally `http://localhost:5173`). Vite proxies `/api` to `http://127.0.0.1:3001`.
+
+Without Supabase configuration, the app opens in its local-only mode. With the Supabase frontend variables set, login/signup is required and the API also needs its server-side Supabase variables.
+
+## Supabase setup
+
+1. Create a Supabase project and open **SQL Editor**.
+2. Run `supabase/migrations/20261219000000_neurotask_core.sql`. It creates user profiles and tables for tasks, projects, categories, schedules and schedule sessions, goals and milestones, focus sessions, preferences, notifications, task history, and AI interactions. It enables per-user RLS policies and creates profile rows for new Auth users.
+3. In **Authentication → URL Configuration**, set the local site URL to `http://localhost:5173`; add the production frontend origin before deployment. Enable email/password sign-in and configure email confirmation to match your product needs.
+4. Put the project URL and publishable/anon key in `.env`:
+
+   ```dotenv
+   VITE_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+   SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   SUPABASE_ANON_KEY=YOUR_PUBLISHABLE_OR_ANON_KEY
+   ```
+
+5. Restart the dev process after changing environment variables. New accounts are isolated by RLS; existing local browser data is not automatically uploaded to a cloud account. Export a local backup and import it after signing in if you want to migrate it.
+
+## Gemini AI setup
+
+AI calls are optional. To enable AI chat, natural-language task extraction, schedule generation/rescheduling, What-If planning, and AI progress insights:
+
+```dotenv
+GEMINI_API_KEY=your-google-ai-studio-api-key
+GEMINI_MODEL=gemini-3.8-flash
 ```
 
-Open the local URL printed by Vite (normally `http://localhost:5173`). To build and serve a production version:
+Create a key in Google AI Studio, then put it in the root `.env` file (or your hosting provider's secret settings). The default model is `gemini-3.8-flash`; use another Flash model ID if it is the one enabled for your AI Studio project. `.env.example` contains placeholders only, and `.env` is ignored by Git. Never prefix the key with `VITE_`.
+
+The backend exposes authenticated `POST /api/ai/chat`, `/create-task`, `/generate-schedule`, `/reschedule`, `/what-if`, and `/analyze-progress` endpoints. Requests use the signed-in user's Supabase token and only read that user's tasks, plans, history, and focus sessions. Gemini responses are parsed and validated server-side; task suggestions and schedules remain previews until the user confirms or applies them. The backend never saves a generated schedule or changes a task deadline on Gemini's behalf.
+
+With no key configured, the API logs a warning at startup and keeps serving non-AI routes. AI endpoints return a clear configuration error; local deterministic workflow features remain available when the backend is not configured.
+
+## Scripts
 
 ```powershell
-npm.cmd run build
-npm.cmd run preview
+npm.cmd run dev          # Frontend and API in watch mode
+npm.cmd run dev:web      # Frontend only
+npm.cmd run dev:api      # Express API only
+npm.cmd run build        # Type-check and build the frontend
+npm.cmd run preview      # Preview the built frontend
+npm.cmd run start:api    # Start the production API
+npm.cmd test             # Frontend/domain and backend tests
 ```
 
-Run the automated suites with:
+The API health check is `GET /api/health`. Authenticated APIs include task/project/category/history/notification/schedule/goal/focus-session CRUD, calendar events, analytics, preferences, and AI workflow routes. API requests require `Authorization: Bearer <Supabase access token>`.
 
-```powershell
-npm.cmd test
-```
+## Deployment preparation
 
-## Windows and PWA installation
+- Run the SQL migration against the production Supabase project and verify every application table has RLS enabled before deploying.
+- Deploy the API as a Node web service using `npm install` and `npm run start:api`; `render.yaml` provides a Render API service template. Configure `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`, `PORT`, and `APP_ORIGINS` in the host's secret/environment settings.
+- Deploy the `dist/` output as a static Vite site (for example on Vercel, Netlify, or Render Static Sites). Set build command `npm install && npm run build`. Configure `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_API_URL=https://YOUR_API_HOST/api`, and `VITE_AI_BACKEND_URL=https://YOUR_API_HOST/api` at build time.
+- Set `APP_ORIGINS` to the exact production frontend origin(s), without a trailing slash. Add those same origins to Supabase Auth's allowed redirect URLs.
+- Do not commit `.env`; keep LLM credentials and server configuration in the hosting provider's secret manager. The Supabase publishable/anon key is browser-visible by design and depends on RLS for security.
 
-For regular Windows browser use, open the deployed HTTPS address in Microsoft Edge or Chrome. For an installed desktop-style window in Edge, open the browser menu, choose **Apps**, then **Install this site as an app** (the exact menu wording may vary by Edge version). In Chrome, use **Save and share** or the install icon in the address bar, then **Install page as app**.
+## Tests and known limitations
 
-The PWA manifest requests a standalone window. The service worker caches the app shell and production JavaScript/CSS assets on first installation/update. Open the app online once before relying on offline access. Offline use is limited to the last successfully cached build and the data already stored in that browser profile; updates require connectivity.
+`npm.cmd test` runs the existing productivity-domain suites plus API health, authentication-gate, and schedule-validation tests. `npm.cmd run build` checks the TypeScript frontend and creates the production assets.
 
-## Notifications
-
-In Settings, enable notifications and grant browser permission. Use **Test Notification** to verify browser notification access. In-app notifications work while the app is open. Windows/Edge/Chrome desktop notifications require browser permission and may be affected by Windows Focus Assist, battery settings, and browser background-app policies.
-
-The application does not use a Web Push server. A fully closed browser cannot be woken to deliver scheduled notifications. Periodic background sync is browser-dependent and best-effort; do not rely on it for critical reminders.
-
-## Data storage, export, and restore
-
-Records are stored in the current browser profile on this PC using IndexedDB, with Local Storage used only when IndexedDB is unavailable. No login, Supabase URL, API key, or network connection is required for local testing. Data is specific to this browser profile and local site origin; clearing browser site data, using a private window, or switching browsers can remove or hide it.
-
-In **Settings → Local-First Data Persistence**:
-
-- **Export JSON Backup** downloads tasks, projects, categories, task events, plans, daily snapshots, focus sessions, notification logs, and settings.
-- CSV buttons export reusable task, project, category, event, daily-history, and focus-session records.
-- Import first validates the selected JSON file and asks for confirmation. Before replacing local data, the app downloads a safety JSON backup of the current data. Keep that file in a safe location before continuing.
-
-Backups are not encrypted. Store them somewhere private, and verify an export is present before clearing site data or changing devices. Restore accepts supported older backup versions and fills newer fields with defaults where possible.
-
-## Troubleshooting
-
-- **No saved records appear:** Confirm that you opened the same browser profile and origin as before. Browser storage is isolated by profile and site address.
-- **Storage initialization error:** Do not clear browser data. Export is unavailable until the storage problem is resolved; check browser storage permissions and available disk space.
-- **Offline launch fails:** Open the production app online once so the service worker can cache the app shell, and ensure the origin uses HTTPS or localhost.
-- **Install option missing:** Use a secure HTTPS deployment, load the app once, and check that the browser supports PWA installation.
-- **Desktop notifications do not appear:** Check the browser's site notification permission and Windows notification/Focus Assist settings. Notifications cannot wake a fully closed browser in this app.
-- **Import is rejected:** Use a valid JSON backup exported by this app (or a supported older application version). The importer rejects malformed arrays, duplicate record identifiers, invalid task records, and unsupported versions without replacing stored data.
-
-## Known limitations
-
-- A running timer is held in page memory; completed sessions persist, but an active countdown is not restored after a page refresh or browser restart.
-- The timer saves a completed focus session when the app is running and the timer reaches zero; it does not independently notify or wake the user.
-- PWA installation, offline storage quota, periodic sync, and desktop notifications depend on the browser and Windows policies.
-- Backup downloads can be blocked by browser download settings; verify that the safety backup file was downloaded before proceeding with a restore.
-- Cross-device synchronization and server-side backups are intentionally not provided.
-- Account login and cloud sync are deferred until deployment.
+Live Supabase authentication, database writes/RLS, email delivery, and third-party LLM calls require project credentials and are not exercised by the local automated suite. Cloud setup requires manually applying the SQL migration; this project does not run schema changes automatically. Cloud saves currently synchronize collections through the API and are not cross-tab realtime subscriptions. Local browser data must be explicitly exported/imported to move it to an account. Desktop notification delivery remains browser-dependent, and the app does not use a Web Push server to wake a fully closed browser.

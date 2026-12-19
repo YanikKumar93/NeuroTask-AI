@@ -7,6 +7,7 @@ import type {
   HistoryEvent,
   NotificationLogEntry,
   PersistedSnapshot,
+  ProductivityGoal,
   Project,
   Task,
 } from '../types/domain';
@@ -27,12 +28,13 @@ export interface StorageState {
   dailyPlans: DailyPlan[];
   dailyProductivityRecords: DailyProductivityRecord[];
   focusSessions: FocusSessionRecord[];
+  goals: ProductivityGoal[];
   settings: AppSettings;
   meta: StorageMeta | null;
 }
 
 export interface StorageAdapter {
-  readonly kind: 'indexeddb' | 'localstorage';
+  readonly kind: 'indexeddb' | 'localstorage' | 'supabase';
   init(): Promise<void>;
   loadAll(defaultSettings: AppSettings): Promise<StorageState>;
   saveTasks(tasks: Task[]): Promise<void>;
@@ -44,6 +46,7 @@ export interface StorageAdapter {
   saveDailyPlans(plans: DailyPlan[]): Promise<void>;
   saveDailyProductivityRecords(records: DailyProductivityRecord[]): Promise<void>;
   saveFocusSessions(sessions: FocusSessionRecord[]): Promise<void>;
+  saveGoals(goals: ProductivityGoal[]): Promise<void>;
   saveSettings(settings: AppSettings): Promise<void>;
   saveMeta(meta: StorageMeta): Promise<void>;
   replaceSnapshot(snapshot: PersistedSnapshot, meta: StorageMeta): Promise<void>;

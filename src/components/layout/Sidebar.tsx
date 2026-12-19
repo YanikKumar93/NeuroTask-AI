@@ -13,6 +13,7 @@ import {
   Radar,
   Settings,
   Sparkles,
+  Target,
   Timer,
   X,
 } from 'lucide-react';
@@ -36,9 +37,9 @@ const NeuralBrandIcon: React.FC = () => (
   <svg viewBox="0 0 36 36" fill="none" className="w-6 h-6" aria-hidden="true">
     <defs>
       <linearGradient id="nt-logo-grad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#10B981" />
-        <stop offset="55%" stopColor="#2DD4BF" />
-        <stop offset="100%" stopColor="#2DD4BF" />
+        <stop offset="0%" stopColor="#6D28D9" />
+        <stop offset="55%" stopColor="#2563EB" />
+        <stop offset="100%" stopColor="#38BDF8" />
       </linearGradient>
     </defs>
     <path
@@ -48,9 +49,9 @@ const NeuralBrandIcon: React.FC = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <circle cx="18" cy="9" r="2.6" fill="#2DD4BF" />
-    <circle cx="10" cy="25" r="2.6" fill="#10B981" />
-    <circle cx="26" cy="25" r="2.6" fill="#2DD4BF" />
+    <circle cx="18" cy="9" r="2.6" fill="#38BDF8" />
+    <circle cx="10" cy="25" r="2.6" fill="#7C3AED" />
+    <circle cx="26" cy="25" r="2.6" fill="#2563EB" />
     <circle cx="18" cy="18.5" r="2.3" fill="#F1F5F2" />
   </svg>
 );
@@ -103,6 +104,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
       badge: radarAlertCount,
     },
     { id: 'history', label: 'History', icon: History },
+    { id: 'goals', label: 'Goals', icon: Target },
   ];
 
   const handleNavigate = (page: AppPage) => {
@@ -175,7 +177,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#1A2823] border border-violet-500/30 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.25)]">
+          <div className="w-9 h-9 rounded-xl bg-[#1A2823] border border-violet-500/30 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(109,40,217,0.2)]">
             <NeuralBrandIcon />
           </div>
           {!collapsed && (
@@ -230,11 +232,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         {!collapsed && (
           <div className="px-3 py-1.5 rounded-lg bg-slate-100/80 dark:bg-[#1A2823] border border-violet-500/15 flex items-center justify-between text-[11px] text-slate-500 dark:text-[#A7B0AC]">
             <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#2DD4BF]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#38BDF8]" />
               Neural Sync
             </span>
             <span className="font-medium uppercase text-[10px]">
-              {storageKind === 'indexeddb' ? 'IndexedDB' : 'Local'}
+              {storageKind === 'supabase' ? 'Supabase Cloud' : storageKind === 'indexeddb' ? 'IndexedDB' : 'Local'}
             </span>
           </div>
         )}

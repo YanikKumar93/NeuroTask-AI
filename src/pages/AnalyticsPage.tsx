@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
   Line,
@@ -17,6 +17,7 @@ import {
   CheckCircle2,
   Clock3,
   FolderKanban,
+  Sparkles,
   Target,
   TrendingUp,
 } from 'lucide-react';
@@ -30,6 +31,8 @@ import {
   getTopProductivityInsight,
 } from '../utils/analytics';
 import { formatDuration, formatRelativeDate, getTodayDateString, isTaskOverdue } from '../utils/date';
+import { buildProgressAnalystReport } from '../utils/progressAnalyst';
+import { analyzeProgressWithAi, isAiBackendConfigured, type AiProgressInsights } from '../services/aiWorkflowService';
 
 const RANGE_OPTIONS: { id: AnalyticsRangePreset; label: string }[] = [
   { id: '7d', label: 'Last 7 days' },
@@ -82,10 +85,10 @@ const ChartCard: React.FC<{
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartRows} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(16, 185, 129, 0.12)" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(167, 139, 250, 0.12)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#A7B0AC', fontSize: 10 }}
+                tick={{ fill: '#9CA3AF', fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
@@ -93,16 +96,16 @@ const ChartCard: React.FC<{
               <YAxis
                 domain={percentage ? [0, 100] : [0, 'auto']}
                 tickFormatter={(val) => (percentage ? `${val}%` : String(val))}
-                tick={{ fill: '#A7B0AC', fontSize: 10 }}
+                tick={{ fill: '#9CA3AF', fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#121C19',
-                  borderColor: 'rgba(16, 185, 129, 0.35)',
+                  backgroundColor: '#10091F',
+                  borderColor: 'rgba(167, 139, 250, 0.28)',
                   borderRadius: '10px',
-                  color: '#F1F5F2',
+                  color: '#FFFFFF',
                   fontSize: '12px',
                 }}
               />
@@ -204,13 +207,17 @@ const CountDistributionCard: React.FC<{
 };
 
 export const AnalyticsPage: React.FC = () => {
-  const { tasks, projects, categories, historyEvents, focusSessions, settings, setSelectedProjectId, setActivePage } = useApp();
+  const { tasks, projects, categories, historyEvents, focusSessions, dailyPlans, settings, setSelectedProjectId, setActivePage } = useApp();
   const [rangePreset, setRangePreset] = useState<AnalyticsRangePreset>('30d');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState(getTodayDateString());
   const [projectFilter, setProjectFilter] = useState('all');
   const [projectAnalysisId, setProjectAnalysisId] = useState('');
   const [reportKind, setReportKind] = useState<'week' | 'month'>('week');
+  const [analystPeriod, setAnalystPeriod] = useState<'day' | 'week'>('day');
+  const [aiInsights, setAiInsights] = useState<AiProgressInsights | null>(null);
+  const [aiInsightsError, setAiInsightsError] = useState('');
+  const [aiInsightsLoading, setAiInsightsLoading] = useState(false);
 
   const range = useMemo(
     () => getAnalyticsRange(rangePreset, tasks, historyEvents, customStart, customEnd),
@@ -273,6 +280,47 @@ export const AnalyticsPage: React.FC = () => {
   const projectProgressLabels = projectProgress.map((point) =>
     new Date(`${point.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
   );
+  const progressReport = useMemo(
+    () => buildProgressAnalystReport(
+      analystPeriod,
+      analyticsTasks,
+      analyticsHistory,
+      focusSessions,
+      dailyPlans,
+      settings.workload,
+      getTodayDateString(),
+      settings.planner.weekStartDay
+    ),
+    [analystPeriod, analyticsTasks, analyticsHistory, focusSessions, dailyPlans, settings.workload, settings.planner.weekStartDay]
+  );
+
+  useEffect(() => {
+    if (!isAiBackendConfigured()) {
+      setAiInsights(null);
+      setAiInsightsError('');
+      setAiInsightsLoading(false);
+      return;
+    }
+    let active = true;
+    setAiInsightsLoading(true);
+    setAiInsightsError('');
+    void analyzeProgressWithAi(analystPeriod, getTodayDateString())
+      .then((insights) => {
+        if (active) setAiInsights(insights);
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setAiInsights(null);
+          setAiInsightsError(error instanceof Error ? error.message : 'Gemini could not analyze this report.');
+        }
+      })
+      .finally(() => {
+        if (active) setAiInsightsLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [analystPeriod, tasks, historyEvents, focusSessions, dailyPlans]);
 
   const today = getTodayDateString();
   const bestDay = [...summary.buckets].sort((a, b) => b.completed - a.completed)[0];
@@ -296,6 +344,79 @@ export const AnalyticsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
+      <section className="space-y-4 rounded-2xl border border-emerald-500/20 bg-white p-5 dark:bg-[#1A2823]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="rounded-xl bg-emerald-500/10 p-2.5 text-emerald-600 dark:text-emerald-300"><Sparkles className="h-5 w-5" /></div>
+            <div>
+              <h2 className="text-sm font-bold">AI Progress Analyst</h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Reports use your task events, current deadlines, planned workload, and recorded focus sessions—no synthetic scores.</p>
+              {aiInsights?.summary && <p className="mt-2 text-sm text-slate-700 dark:text-slate-200">{aiInsights.summary}</p>}
+              {aiInsightsLoading && <p className="mt-2 text-xs text-slate-500">Gemini is reviewing your saved progress…</p>}
+              {aiInsightsError && <p role="alert" className="mt-2 text-xs text-rose-400">Gemini insights unavailable: {aiInsightsError} Showing data-based recommendations instead.</p>}
+            </div>
+          </div>
+          <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
+            {(['day', 'week'] as const).map((period) => (
+              <button key={period} type="button" onClick={() => setAnalystPeriod(period)} className={`rounded-md px-3 py-1.5 text-xs font-medium capitalize ${analystPeriod === period ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300'}`}>
+                {period} report
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            ['Completed', progressReport.completed],
+            ['Remaining', progressReport.remaining],
+            ['Completion', `${progressReport.completionPercentage}%`],
+            ['Focus time', `${progressReport.focusSessions} sessions · ${progressReport.focusMinutes} min`],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-800/60">
+              <div className="text-[11px] text-slate-500">{label}</div>
+              <div className="mt-1 text-sm font-semibold">{value}</div>
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Completion trend</h3>
+            <p className="text-sm">{progressReport.completed} completed vs {progressReport.previousCompleted} in the prior period
+              <span className={`ml-2 text-xs ${progressReport.completionChange > 0 ? 'text-emerald-600' : progressReport.completionChange < 0 ? 'text-amber-600' : 'text-slate-500'}`}>
+                {progressReport.completionChange > 0 ? '+' : ''}{progressReport.completionChange}
+              </span>
+            </p>
+            <h3 className="pt-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Upcoming deadlines</h3>
+            {progressReport.upcomingDeadlines.length === 0 ? <p className="text-xs text-slate-500">No open deadlines in the next 7 days.</p> : progressReport.upcomingDeadlines.slice(0, 4).map((task) => (
+              <p key={task.id} className="flex justify-between gap-2 text-xs"><span className="truncate">{task.title}</span><span className="shrink-0 text-slate-500">{task.deadlineDate}</span></p>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Workload distribution</h3>
+            {progressReport.workloadDistribution.map((day) => (
+              <div key={day.date} className="space-y-1">
+                <div className="flex justify-between gap-2 text-[11px]"><span>{day.date}</span><span className="text-slate-500">{formatDuration(day.estimatedMinutes)} / {formatDuration(day.capacityMinutes)} · {day.classification}</span></div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800"><div className={`h-full rounded-full ${day.classification === 'Overloaded' ? 'bg-rose-500' : day.classification === 'Heavy' ? 'bg-amber-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, Math.round(day.estimatedMinutes / Math.max(1, day.capacityMinutes) * 100))}%` }} /></div>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Recommendations</h3>
+            <ul className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              {(aiInsights?.recommendations.length ? aiInsights.recommendations : progressReport.recommendations).map((recommendation, index) => (
+                <li key={`${recommendation}-${index}`} className="rounded-lg bg-emerald-500/5 p-2.5">• {recommendation}</li>
+              ))}
+            </ul>
+            {aiInsights?.risks.length ? (
+              <div className="space-y-1">
+                <h4 className="text-[11px] font-semibold uppercase tracking-wide text-rose-400">Risks to review</h4>
+                {aiInsights.risks.map((risk, index) => <p key={`${risk}-${index}`} className="rounded-lg bg-rose-500/5 p-2.5 text-xs text-slate-600 dark:text-slate-300">{risk}</p>)}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </section>
+
       <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-2">
           <div className="flex flex-wrap gap-1.5">

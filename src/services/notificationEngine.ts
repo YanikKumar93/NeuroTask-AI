@@ -1,11 +1,13 @@
 import type {
   AppSettings,
+  DailyPlan,
   NotificationCategoryType,
   NotificationLogEntry,
   Priority,
   Task,
 } from '../types/domain';
 import {
+  addDaysToDateString,
   formatCountdown,
   formatDuration,
   formatRelativeDate,
@@ -20,6 +22,7 @@ import {
   generateDailySummaryReport,
 } from '../utils/deadlineRadar';
 import { computeReminderTriggerDate, formatOffsetLabel } from '../utils/reminders';
+import { evaluateDayWorkload } from '../utils/workload';
 
 export interface NotificationEnvironmentStatus {
   notificationsSupported: boolean;
@@ -30,7 +33,7 @@ export interface NotificationEnvironmentStatus {
   isStandalonePwa: boolean;
 }
 
-interface CandidateNotification {
+export interface CandidateNotification {
   dedupeKey: string;
   type: NotificationCategoryType;
   taskId: string | null;
@@ -258,7 +261,8 @@ export async function dispatchNotificationCandidate(
 export function buildDueCandidates(
   tasks: Task[],
   settings: AppSettings,
-  now: Date = new Date()
+  now: Date = new Date(),
+  dailyPlans: DailyPlan[] = []
 ): CandidateNotification[] {
   const notifCfg = settings.notifications;
   if (!notifCfg.enabled) return [];
@@ -268,6 +272,52 @@ export function buildDueCandidates(
   const currentHHMM = getCurrentTimeString(now);
   const radarEntries = buildRadarEntries(tasks, settings.radarRules, now);
   const overview = computeDeadlineOverview(radarEntries, now);
+
+  if (notifCfg.types.scheduledTaskReminders && currentHHMM >= settings.workload.workingHoursStart) {
+    const plannedTaskIds = new Set(
+      dailyPlans
+        .filter((plan) => plan.date === todayStr)
+        .flatMap((plan) => plan.taskIds)
+    );
+    for (const task of tasks) {
+      if (
+        task.status === 'Completed' ||
+        (task.plannedDate !== todayStr && !plannedTaskIds.has(task.id))
+      ) continue;
+      candidates.push({
+        dedupeKey: `scheduled-task:${task.id}:${todayStr}`,
+        type: 'scheduled_task_reminder',
+        taskId: task.id,
+        title: `Planned for today: ${task.title}`,
+        body: `${task.estimatedDurationMinutes ?? settings.workload.unestimatedFallbackMinutes} estimated minutes · ${task.priority} priority.`,
+        priority: task.priority,
+        preferredChannel: notifCfg.defaultReminderChannel,
+      });
+    }
+  }
+
+  if (notifCfg.types.workloadWarnings) {
+    for (let offset = 0; offset < 7; offset += 1) {
+      const date = addDaysToDateString(todayStr, offset);
+      const workload = evaluateDayWorkload(date, tasks, dailyPlans, settings.workload);
+      const actionableAdvisory = workload.advisories.find((advisory) =>
+        /not have enough preparation|share the .* deadline|due before its prerequisite/i.test(advisory)
+      );
+      if (workload.classification !== 'Overloaded' && !actionableAdvisory) continue;
+      const message = workload.classification === 'Overloaded'
+        ? `${workload.activeEstimatedMinutes} estimated minutes against ${workload.capacityMinutes} minutes of capacity.`
+        : actionableAdvisory!;
+      candidates.push({
+        dedupeKey: `workload-warning:${date}`,
+        type: 'workload_warning',
+        taskId: null,
+        title: `Workload warning for ${date}`,
+        body: message,
+        priority: 'High',
+        preferredChannel: notifCfg.defaultReminderChannel,
+      });
+    }
+  }
 
   // 1. Task-level Smart Reminders (never fire on Completed tasks)
   if (notifCfg.types.taskReminders) {
@@ -386,6 +436,7 @@ export function buildDueCandidates(
 
 export async function evaluateAndDispatchNotifications(params: {
   tasks: Task[];
+  dailyPlans?: DailyPlan[];
   settings: AppSettings;
   existingLogs: NotificationLogEntry[];
   onInAppToast: (entry: NotificationLogEntry) => void;
@@ -395,6 +446,7 @@ export async function evaluateAndDispatchNotifications(params: {
 }): Promise<NotificationLogEntry[]> {
   const {
     tasks,
+    dailyPlans = [],
     settings,
     existingLogs,
     onInAppToast,
@@ -403,7 +455,7 @@ export async function evaluateAndDispatchNotifications(params: {
     now = new Date(),
   } = params;
 
-  const candidates = buildDueCandidates(tasks, settings, now);
+  const candidates = buildDueCandidates(tasks, settings, now, dailyPlans);
   if (candidates.length === 0) return [];
 
   const existingKeys = new Set(existingLogs.map((l) => l.dedupeKey));

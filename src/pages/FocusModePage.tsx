@@ -21,7 +21,7 @@ function createSessionId(): string {
 }
 
 export const FocusModePage: React.FC = () => {
-  const { tasks, projects, focusSessions, settings, updateSettings, addFocusSession, openTaskDetail, focusTaskId } = useApp();
+  const { tasks, projects, focusSessions, settings, updateSettings, addFocusSession, notifyUser, openTaskDetail, focusTaskId } = useApp();
   const [durationMinutes, setDurationMinutes] = useState(settings.focus.sessionLengthMinutes);
   const [taskId, setTaskId] = useState('');
   const [status, setStatus] = useState<TimerStatus>('idle');
@@ -57,9 +57,21 @@ export const FocusModePage: React.FC = () => {
             completedAt: new Date().toISOString(),
           };
           sessionRef.current = completedSession;
-          void addFocusSession(completedSession).then(() => {
+          void addFocusSession(completedSession).then(async () => {
             setNotice('Focus session saved to your history.');
             setSaveError('');
+            try {
+              await notifyUser({
+                dedupeKey: `focus-session-completed:${completedSession.id}`,
+                type: 'focus_session_completed',
+                taskId: completedSession.taskId,
+                title: 'Focus session complete',
+                body: `${completedSession.durationMinutes} focused minutes${completedSession.taskTitle ? ` on ${completedSession.taskTitle}` : ''}.`,
+                priority: null,
+              });
+            } catch (notificationError) {
+              setSaveError(notificationError instanceof Error ? `Session saved, but its notification failed: ${notificationError.message}` : 'Session saved, but its notification failed.');
+            }
           }).catch((error: unknown) => {
             setSaveError(error instanceof Error ? error.message : 'Could not save this focus session.');
           });
@@ -71,7 +83,7 @@ export const FocusModePage: React.FC = () => {
     tick();
     const intervalId = window.setInterval(tick, 250);
     return () => window.clearInterval(intervalId);
-  }, [status, deadlineMs, kind, addFocusSession]);
+  }, [status, deadlineMs, kind, addFocusSession, notifyUser]);
 
   useEffect(() => {
     if (status !== 'idle') return;

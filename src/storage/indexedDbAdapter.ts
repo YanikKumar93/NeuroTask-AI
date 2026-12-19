@@ -8,12 +8,13 @@ import type {
   NotificationLogEntry,
   PersistedSnapshot,
   Project,
+  ProductivityGoal,
   Task,
 } from '../types/domain';
 import type { StorageAdapter, StorageMeta, StorageState } from './types';
 
 const DB_NAME = 'ProductivityCommandCenterDB';
-const DB_VERSION = 5;
+const DB_VERSION = 6;
 
 const STORES = {
   tasks: 'tasks',
@@ -24,6 +25,7 @@ const STORES = {
   dailyPlans: 'dailyPlans',
   dailyProductivityRecords: 'dailyProductivityRecords',
   focusSessions: 'focusSessions',
+  goals: 'goals',
   settings: 'settings',
   meta: 'meta',
 } as const;
@@ -158,11 +160,13 @@ export function mergeAppSettings(
       types: {
         ...defaults.notifications.types,
         taskReminders: typeof notificationTypes.taskReminders === 'boolean' ? notificationTypes.taskReminders : defaults.notifications.types.taskReminders,
+        scheduledTaskReminders: typeof notificationTypes.scheduledTaskReminders === 'boolean' ? notificationTypes.scheduledTaskReminders : defaults.notifications.types.scheduledTaskReminders,
         dailyMorningSummary: typeof notificationTypes.dailyMorningSummary === 'boolean' ? notificationTypes.dailyMorningSummary : defaults.notifications.types.dailyMorningSummary,
         morningSummaryTime: validTime(notificationTypes.morningSummaryTime, defaults.notifications.types.morningSummaryTime),
         upcomingDeadlinesSummary: typeof notificationTypes.upcomingDeadlinesSummary === 'boolean' ? notificationTypes.upcomingDeadlinesSummary : defaults.notifications.types.upcomingDeadlinesSummary,
         upcomingSummaryTime: validTime(notificationTypes.upcomingSummaryTime, defaults.notifications.types.upcomingSummaryTime),
         overdueReminders: typeof notificationTypes.overdueReminders === 'boolean' ? notificationTypes.overdueReminders : defaults.notifications.types.overdueReminders,
+        workloadWarnings: typeof notificationTypes.workloadWarnings === 'boolean' ? notificationTypes.workloadWarnings : defaults.notifications.types.workloadWarnings,
         endOfDaySummary: typeof notificationTypes.endOfDaySummary === 'boolean' ? notificationTypes.endOfDaySummary : defaults.notifications.types.endOfDaySummary,
         endOfDaySummaryTime: validTime(notificationTypes.endOfDaySummaryTime, defaults.notifications.types.endOfDaySummaryTime),
       },
@@ -268,6 +272,9 @@ export class IndexedDBAdapter implements StorageAdapter {
           store.createIndex('taskId', 'taskId', { unique: false });
           store.createIndex('projectId', 'projectId', { unique: false });
         }
+        if (!db.objectStoreNames.contains(STORES.goals)) {
+          db.createObjectStore(STORES.goals, { keyPath: 'id' });
+        }
         if (!db.objectStoreNames.contains(STORES.settings)) {
           db.createObjectStore(STORES.settings, { keyPath: 'id' });
         }
@@ -322,6 +329,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       dailyPlans,
       dailyProductivityRecords,
       focusSessions,
+      goals,
       settingsRows,
       metaRows,
     ] = await Promise.all([
@@ -333,6 +341,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       this.readAllFromStore<DailyPlan>(STORES.dailyPlans),
       this.readAllFromStore<DailyProductivityRecord>(STORES.dailyProductivityRecords),
       this.readAllFromStore<FocusSessionRecord>(STORES.focusSessions),
+      this.readAllFromStore<ProductivityGoal>(STORES.goals),
       this.readAllFromStore<AppSettings & { id: string }>(STORES.settings),
       this.readAllFromStore<StorageMeta>(STORES.meta),
     ]);
@@ -350,6 +359,7 @@ export class IndexedDBAdapter implements StorageAdapter {
       dailyPlans,
       dailyProductivityRecords,
       focusSessions,
+      goals,
       settings,
       meta,
     };
@@ -405,6 +415,11 @@ export class IndexedDBAdapter implements StorageAdapter {
     await this.replaceStoreRecords(STORES.focusSessions, sessions);
   }
 
+  async saveGoals(goals: ProductivityGoal[]): Promise<void> {
+    await this.init();
+    await this.replaceStoreRecords(STORES.goals, goals);
+  }
+
   async saveSettings(settings: AppSettings): Promise<void> {
     await this.init();
     await this.replaceStoreRecords(STORES.settings, [{ id: 'app_settings', ...settings }]);
@@ -427,6 +442,7 @@ export class IndexedDBAdapter implements StorageAdapter {
         STORES.dailyPlans,
         STORES.dailyProductivityRecords,
         STORES.focusSessions,
+        STORES.goals,
         STORES.settings,
         STORES.meta,
       ];
@@ -440,6 +456,7 @@ export class IndexedDBAdapter implements StorageAdapter {
         [STORES.dailyPlans]: snapshot.dailyPlans ?? [],
         [STORES.dailyProductivityRecords]: snapshot.dailyProductivityRecords ?? [],
         [STORES.focusSessions]: snapshot.focusSessions ?? [],
+        [STORES.goals]: snapshot.goals ?? [],
         [STORES.settings]: [{ id: 'app_settings', ...snapshot.settings }],
         [STORES.meta]: [meta],
       };

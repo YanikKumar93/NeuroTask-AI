@@ -25,6 +25,8 @@ export const TaskFormModal: React.FC = () => {
     closeTaskModal,
     categories,
     projects,
+    tasks,
+    goals,
     settings,
     createTask,
     updateTask,
@@ -36,6 +38,8 @@ export const TaskFormModal: React.FC = () => {
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
+  const [goalId, setGoalId] = useState('');
+  const [dependsOnTaskIds, setDependsOnTaskIds] = useState<string[]>([]);
   const [priority, setPriority] = useState<Priority>('Medium');
   const [status, setStatus] = useState<TaskStatus>('Not Started');
   const [startDate, setStartDate] = useState('');
@@ -60,6 +64,8 @@ export const TaskFormModal: React.FC = () => {
       setDescription(t.description);
       setCategoryId(t.categoryId ?? '');
       setProjectId(t.projectId ?? '');
+      setGoalId(t.goalId ?? '');
+      setDependsOnTaskIds(t.dependsOnTaskIds ?? []);
       setPriority(t.priority);
       setStatus(t.status);
       setStartDate(t.startDate ?? '');
@@ -80,6 +86,8 @@ export const TaskFormModal: React.FC = () => {
       setDescription(d?.description ?? '');
       setCategoryId(d?.categoryId ?? settings.tasks.defaultCategoryId ?? '');
       setProjectId(d?.projectId ?? '');
+      setGoalId(d?.goalId ?? '');
+      setDependsOnTaskIds(d?.dependsOnTaskIds ?? []);
       setPriority(d?.priority ?? 'Medium');
       setStatus(d?.status ?? 'Not Started');
       setStartDate(d?.startDate ?? '');
@@ -190,6 +198,8 @@ export const TaskFormModal: React.FC = () => {
       description: description.trim(),
       categoryId: categoryId || null,
       projectId: projectId || null,
+      goalId: goalId || null,
+      dependsOnTaskIds,
       priority,
       status,
       startDate: startDate || null,
@@ -378,6 +388,48 @@ export const TaskFormModal: React.FC = () => {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+              Long-term goal
+              <select
+                value={goalId}
+                onChange={(event) => setGoalId(event.target.value)}
+                className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-normal normal-case text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              >
+                <option value="">No linked goal</option>
+                {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title}</option>)}
+              </select>
+            </label>
+            <fieldset className="min-w-0">
+              <legend className="text-xs font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-400">
+                Depends on
+              </legend>
+              <div className="mt-1.5 max-h-28 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 dark:border-slate-700">
+                {tasks.filter((task) => task.id !== taskModal.editingTask?.id).length === 0 ? (
+                  <p className="text-xs text-slate-500">No other tasks to link.</p>
+                ) : tasks.filter((task) => task.id !== taskModal.editingTask?.id).map((task) => (
+                  <label key={task.id} className="flex items-center gap-2 text-xs font-normal normal-case text-slate-700 dark:text-slate-300">
+                    <input
+                      type="checkbox"
+                      checked={dependsOnTaskIds.includes(task.id)}
+                      onChange={(event) => setDependsOnTaskIds((current) =>
+                        event.target.checked
+                          ? [...current, task.id]
+                          : current.filter((id) => id !== task.id)
+                      )}
+                      className="accent-emerald-500"
+                    />
+                    <span className="truncate">{task.title}</span>
+                    <span className="shrink-0 text-[10px] text-slate-500">{task.status}</span>
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-[10px] font-normal normal-case text-slate-500">
+                The planner schedules prerequisites before this task.
+              </p>
+            </fieldset>
           </div>
 
           {/* Dates & Durations */}

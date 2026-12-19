@@ -13,6 +13,7 @@ const testFiles = [
   'phase5.test.ts',
   'phase6.test.ts',
   'phase7.test.ts',
+  'phase8.test.ts',
 ];
 
 try {

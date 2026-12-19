@@ -25,11 +25,13 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   },
   types: {
     taskReminders: true,
+    scheduledTaskReminders: true,
     dailyMorningSummary: true,
     morningSummaryTime: '08:30',
     upcomingDeadlinesSummary: true,
     upcomingSummaryTime: '14:00',
     overdueReminders: true,
+    workloadWarnings: true,
     endOfDaySummary: true,
     endOfDaySummaryTime: '19:30',
   },
@@ -92,10 +94,10 @@ export function createSeedData(now: Date = new Date()): {
   const inTenDays = addDaysToDateString(today, 10);
 
   const categories: Category[] = [
-    { id: 'cat-academics', name: 'Academics', color: '#10B981', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-programming', name: 'Programming', color: '#2DD4BF', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-college', name: 'College', color: '#2DD4BF', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-projects', name: 'Projects', color: '#10B981', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-academics', name: 'Academics', color: '#7C3AED', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-programming', name: 'Programming', color: '#3B82F6', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-college', name: 'College', color: '#38BDF8', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-projects', name: 'Projects', color: '#6D28D9', createdAt: nowIso, updatedAt: nowIso },
     { id: 'cat-personal', name: 'Personal', color: '#F59E0B', createdAt: nowIso, updatedAt: nowIso },
     { id: 'cat-exams', name: 'Exams', color: '#F43F5E', createdAt: nowIso, updatedAt: nowIso },
   ];

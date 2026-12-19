@@ -13,6 +13,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useApp } from '../state/AppContext';
+import { useAuth } from '../auth/AuthContext';
 import type { Task } from '../types/domain';
 import {
   formatDuration,
@@ -77,8 +78,10 @@ export const AiAssistantPage: React.FC = () => {
     setActivePage,
     setSelectedPlannerDate,
   } = useApp();
+  const { session } = useAuth();
 
   const todayStr = getTodayDateString();
+  const assistantName = session?.user.email?.split('@')[0] || 'Yanik';
   const [input, setInput] = useState('');
   const [thinking, setThinking] = useState(false);
   const [appliedMsgIds, setAppliedMsgIds] = useState<Set<string>>(() => new Set());
@@ -112,7 +115,7 @@ export const AiAssistantPage: React.FC = () => {
       id: 'welcome-ai',
       role: 'assistant',
       timestamp: 'Now',
-      content: `Hello Alex. I have analyzed your workspace: you currently have ${activeTasks.length} active task${activeTasks.length === 1 ? '' : 's'} (${overdueCount} overdue) and a daily focus capacity of ${formatDuration(settings.workload.dailyCapacityMinutes)}. Choose a prompt below or ask me how to organize your schedule.`,
+      content: `Hello ${assistantName}. I have analyzed your workspace: you currently have ${activeTasks.length} active task${activeTasks.length === 1 ? '' : 's'} (${overdueCount} overdue) and a daily focus capacity of ${formatDuration(settings.workload.dailyCapacityMinutes)}. Choose a prompt below or ask me how to organize your schedule.`,
     },
   ]);
 
@@ -283,7 +286,7 @@ export const AiAssistantPage: React.FC = () => {
       {/* Neural Agent Header */}
       <div className="nt-neural-surface px-6 py-4 border-b border-violet-500/20 flex flex-wrap items-center justify-between gap-3">
         <div className="relative z-10 flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_20px_rgba(16,185,129,0.4)]">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_20px_rgba(109,40,217,0.3)]">
             <div className="w-full h-full rounded-[10px] bg-[#121C19] flex items-center justify-center">
               <Bot className="w-5 h-5 text-cyan-300" />
             </div>

@@ -66,6 +66,7 @@ class MemoryAdapter implements StorageAdapter {
       dailyPlans: [],
       dailyProductivityRecords: [],
       focusSessions: [],
+      goals: [],
       settings,
       meta: { id: 'app_meta', seeded: true, schemaVersion: 4, lastUpdatedAt: new Date().toISOString() },
     };
@@ -88,6 +89,9 @@ class MemoryAdapter implements StorageAdapter {
   async saveFocusSessions(sessions: FocusSessionRecord[]): Promise<void> {
     this.state.focusSessions = structuredClone(sessions);
   }
+  async saveGoals(goals: StorageState['goals']): Promise<void> {
+    this.state.goals = structuredClone(goals);
+  }
   async saveSettings(settings: AppSettings): Promise<void> { this.state.settings = structuredClone(settings); }
   async saveMeta(meta: StorageMeta): Promise<void> { this.state.meta = structuredClone(meta); }
   async replaceSnapshot(snapshot: PersistedSnapshot, meta: StorageMeta): Promise<void> {
@@ -95,6 +99,7 @@ class MemoryAdapter implements StorageAdapter {
       ...structuredClone(snapshot),
       dailyProductivityRecords: structuredClone(snapshot.dailyProductivityRecords ?? []),
       focusSessions: structuredClone(snapshot.focusSessions ?? []),
+      goals: structuredClone(snapshot.goals ?? []),
       meta: structuredClone(meta),
     };
   }

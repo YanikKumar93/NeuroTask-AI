@@ -518,6 +518,36 @@ export const SettingsPage: React.FC = () => {
 
             <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
               <div>
+                <div className="font-medium text-slate-900 dark:text-slate-100">Scheduled Task Reminders</div>
+                <div className="text-[11px] text-slate-500">Alert when planned workday tasks are due to start</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={notif.types.scheduledTaskReminders}
+                onChange={(e) =>
+                  updateNotif({ types: { ...notif.types, scheduledTaskReminders: e.target.checked } })
+                }
+                className="rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+
+            <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
+              <div>
+                <div className="font-medium text-slate-900 dark:text-slate-100">Workload Warnings</div>
+                <div className="text-[11px] text-slate-500">Daily alert for overloaded planned days</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={notif.types.workloadWarnings}
+                onChange={(e) =>
+                  updateNotif({ types: { ...notif.types, workloadWarnings: e.target.checked } })
+                }
+                className="rounded border-slate-300 text-indigo-600"
+              />
+            </label>
+
+            <label className="flex items-center justify-between p-3 rounded-lg border border-slate-200 dark:border-slate-800 cursor-pointer">
+              <div>
                 <div className="font-medium text-slate-900 dark:text-slate-100">
                   Overdue Reminders
                 </div>
@@ -997,12 +1027,14 @@ export const SettingsPage: React.FC = () => {
               Account Workspace & Backup
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              All workspace records are stored in this browser on your PC. Export a backup before restoring or clearing data.
+              {storageKind === 'supabase'
+                ? 'Workspace data is synced to your authenticated Supabase account. Export a backup before restoring or clearing data.'
+                : 'Workspace records are stored in this browser on your PC. Export a backup before restoring or clearing data.'}
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
             <Database className="w-3.5 h-3.5" />
-            <span>{storageKind === 'indexeddb' ? 'IndexedDB Active' : 'LocalStorage Active'}</span>
+            <span>{storageKind === 'supabase' ? 'Supabase Cloud Active' : storageKind === 'indexeddb' ? 'IndexedDB Active' : 'LocalStorage Active'}</span>
           </span>
         </div>
 

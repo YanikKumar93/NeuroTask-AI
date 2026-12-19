@@ -8,6 +8,7 @@ import type {
   DailyPlan,
   DailyProductivityRecord,
   FocusSessionRecord,
+  ProductivityGoal,
   HistoryEvent,
   NotificationLogEntry,
   PersistedSnapshot,
@@ -37,6 +38,7 @@ class MemoryAdapter implements StorageAdapter {
     dailyPlans: [],
     dailyProductivityRecords: [],
     focusSessions: [],
+    goals: [],
     settings: DEFAULT_SETTINGS,
     meta: {
       id: 'app_meta',
@@ -57,6 +59,7 @@ class MemoryAdapter implements StorageAdapter {
   async saveDailyPlans(plans: DailyPlan[]): Promise<void> { this.state.dailyPlans = structuredClone(plans); }
   async saveDailyProductivityRecords(records: DailyProductivityRecord[]): Promise<void> { this.state.dailyProductivityRecords = structuredClone(records); }
   async saveFocusSessions(sessions: FocusSessionRecord[]): Promise<void> { this.state.focusSessions = structuredClone(sessions); }
+  async saveGoals(goals: ProductivityGoal[]): Promise<void> { this.state.goals = structuredClone(goals); }
   async saveSettings(settings: AppSettings): Promise<void> { this.state.settings = structuredClone(settings); }
   async saveMeta(meta: StorageMeta): Promise<void> { this.state.meta = structuredClone(meta); }
   async replaceSnapshot(snapshot: PersistedSnapshot, meta: StorageMeta): Promise<void> {
@@ -64,6 +67,7 @@ class MemoryAdapter implements StorageAdapter {
       ...structuredClone(snapshot),
       dailyProductivityRecords: structuredClone(snapshot.dailyProductivityRecords ?? []),
       focusSessions: structuredClone(snapshot.focusSessions ?? []),
+      goals: structuredClone(snapshot.goals ?? []),
       meta: structuredClone(meta),
     };
   }

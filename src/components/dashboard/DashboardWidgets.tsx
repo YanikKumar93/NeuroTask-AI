@@ -52,7 +52,7 @@ export const StatCard: React.FC<StatCardProps> = ({
     animate={{ opacity: 1, y: 0 }}
     transition={{ duration: 0.28, delay: index * 0.05 }}
     whileHover={{ y: -3 }}
-    className={`text-left rounded-2xl bg-gradient-to-br ${accent} bg-white dark:bg-[#1A2823] border p-5 cursor-pointer transition-shadow hover:shadow-[0_12px_30px_rgba(16,185,129,0.16)]`}
+    className={`text-left rounded-2xl bg-gradient-to-br ${accent} bg-white dark:bg-[#1A2823] border p-5 cursor-pointer transition-shadow hover:shadow-[0_12px_30px_rgba(109,40,217,0.16)]`}
   >
     <div className="flex items-center justify-between gap-2">
       <span className="text-xs font-medium text-slate-500 dark:text-[#A7B0AC]">{label}</span>
@@ -196,7 +196,7 @@ export const AIPlannerCard: React.FC<AIPlannerCardProps> = ({
     <div className="nt-neural-mesh absolute inset-0 opacity-45 pointer-events-none" />
     <div className="relative z-10 space-y-4">
       <div className="flex items-center justify-between">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_24px_rgba(16,185,129,0.35)]">
+        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_24px_rgba(109,40,217,0.28)]">
           <div className="w-full h-full rounded-[10px] bg-[#121C19] flex items-center justify-center">
             <Sparkles className="w-5 h-5 text-cyan-300 animate-pulse" />
           </div>
@@ -278,11 +278,11 @@ export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data, onOp
 
       <div className="flex items-center gap-4 text-xs">
         <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#A7B0AC]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#10B981]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#7C3AED]" />
           Completed
         </span>
         <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#A7B0AC]">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2DD4BF]" />
+          <span className="w-2.5 h-2.5 rounded-full bg-[#3B82F6]" />
           Planned
         </span>
         <button
@@ -300,33 +300,33 @@ export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data, onOp
         <AreaChart data={data} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="ntCompletedFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#10B981" stopOpacity={0.45} />
-              <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#7C3AED" stopOpacity={0.45} />
+              <stop offset="95%" stopColor="#7C3AED" stopOpacity={0.02} />
             </linearGradient>
             <linearGradient id="ntPlannedFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#2DD4BF" stopOpacity={0.32} />
-              <stop offset="95%" stopColor="#2DD4BF" stopOpacity={0.02} />
+              <stop offset="5%" stopColor="#3B82F6" stopOpacity={0.32} />
+              <stop offset="95%" stopColor="#3B82F6" stopOpacity={0.02} />
             </linearGradient>
           </defs>
-          <CartesianGrid strokeDasharray="3 3" stroke="rgba(16, 185, 129, 0.12)" vertical={false} />
+          <CartesianGrid strokeDasharray="3 3" stroke="rgba(167, 139, 250, 0.12)" vertical={false} />
           <XAxis
             dataKey="day"
-            tick={{ fill: '#A7B0AC', fontSize: 11 }}
+            tick={{ fill: '#9CA3AF', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <YAxis
             allowDecimals={false}
-            tick={{ fill: '#A7B0AC', fontSize: 11 }}
+            tick={{ fill: '#9CA3AF', fontSize: 11 }}
             axisLine={false}
             tickLine={false}
           />
           <Tooltip
             contentStyle={{
-              backgroundColor: '#121C19',
-              borderColor: 'rgba(16, 185, 129, 0.35)',
+              backgroundColor: '#10091F',
+              borderColor: 'rgba(167, 139, 250, 0.28)',
               borderRadius: '12px',
-              color: '#F1F5F2',
+              color: '#FFFFFF',
               fontSize: '12px',
             }}
           />
@@ -334,7 +334,7 @@ export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data, onOp
             type="monotone"
             dataKey="planned"
             name="Planned Tasks"
-            stroke="#2DD4BF"
+            stroke="#3B82F6"
             strokeWidth={2}
             fillOpacity={1}
             fill="url(#ntPlannedFill)"
@@ -343,7 +343,7 @@ export const ProductivityChart: React.FC<ProductivityChartProps> = ({ data, onOp
             type="monotone"
             dataKey="completed"
             name="Completed Tasks"
-            stroke="#10B981"
+            stroke="#7C3AED"
             strokeWidth={2.5}
             fillOpacity={1}
             fill="url(#ntCompletedFill)"

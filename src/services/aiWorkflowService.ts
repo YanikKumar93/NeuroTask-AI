@@ -1,6 +1,9 @@
 import type { DailyPlan, Priority, Task, WorkloadSettings } from '../types/domain';
 import { addDaysToDateString, getTodayDateString } from '../utils/date';
 import { PRIORITY_WEIGHT } from '../utils/metrics';
+import { cloudAuthEnabled, getAccessToken } from '../auth/supabaseClient';
+
+const viteEnv = import.meta.env ?? {};
 
 const PRIORITIES: Priority[] = ['Low', 'Medium', 'High', 'Critical'];
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
@@ -44,6 +47,30 @@ export interface ScheduleRequest {
   availableHoursPerDay: number;
   settings: WorkloadSettings;
   movableTaskIds?: string[];
+  minimumPlannedDates?: Record<string, string>;
+}
+
+export interface WhatIfDifference {
+  task: Task;
+  currentDate: string | null;
+  alternativeDate: string | null;
+  status: 'moved' | 'added' | 'removed';
+}
+
+export interface WhatIfPreview {
+  baseline: SchedulePreview;
+  alternative: SchedulePreview;
+  differences: WhatIfDifference[];
+  deadlineRisks: Array<{ taskId: string; title: string; plannedDate: string | null; deadlineDate: string }>;
+  tradeOffs: string[];
+}
+
+export interface WhatIfPromptHints {
+  availableHoursPerDay?: number;
+  startDate?: string;
+  days?: number;
+  taskIdToPostpone?: string;
+  finishAllPendingByDate?: string;
 }
 
 export type WorkflowAssistantResult =
@@ -59,6 +86,12 @@ export type WorkflowAssistantResult =
       overdueCount: number;
     }
   | { action: 'answer'; responseText: string };
+
+export interface AiProgressInsights {
+  summary: string;
+  recommendations: string[];
+  risks: string[];
+}
 
 function isValidDateString(value: unknown): value is string {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -224,7 +257,9 @@ function sortTasks(tasks: Task[]): Task[] {
 
 export function generateMockSchedule(request: ScheduleRequest): SchedulePreview {
   if (!isValidDateString(request.startDate)) throw new Error('Choose a valid schedule start date.');
-  if (![1, 7].includes(request.days)) throw new Error('Schedule duration must be one or seven days.');
+  if (!Number.isInteger(request.days) || request.days < 1 || request.days > 14) {
+    throw new Error('Schedule duration must be between one and fourteen days.');
+  }
   if (!Number.isFinite(request.availableHoursPerDay) ||
     request.availableHoursPerDay <= 0 ||
     request.availableHoursPerDay > 24) {
@@ -264,6 +299,8 @@ export function generateMockSchedule(request: ScheduleRequest): SchedulePreview 
   const warnings: string[] = [];
   const occupiedMinutes = new Map(workingDates.map((date) => [date, 0]));
   const taskIdsIncluded = new Set<string>();
+  const taskMap = new Map(request.allTasks.map((task) => [task.id, task]));
+  const blocksByTaskId = new Map<string, ScheduleBlock>();
 
   for (const date of workingDates) {
     const planIds = planTaskIdsByDate.get(date) ?? new Set<string>();
@@ -288,7 +325,7 @@ export function generateMockSchedule(request: ScheduleRequest): SchedulePreview 
         taskIdsIncluded.add(task.id);
         continue;
       }
-      blocks.push({
+      const block: ScheduleBlock = {
         taskId: task.id,
         date,
         startTime: formatTime(cursor),
@@ -296,12 +333,31 @@ export function generateMockSchedule(request: ScheduleRequest): SchedulePreview 
         durationMinutes: duration,
         rationale: 'Kept in its existing planned date as a calendar commitment.',
         isExisting: true,
-      });
+      };
+      blocks.push(block);
+      blocksByTaskId.set(task.id, block);
       taskIdsIncluded.add(task.id);
       cursor += duration + DEFAULT_BUFFER_MINUTES;
       occupiedMinutes.set(date, (occupiedMinutes.get(date) ?? 0) + duration + DEFAULT_BUFFER_MINUTES);
       if (cursor - startMinute > dailyLimit) {
         warnings.push(`Existing commitments exceed the available time on ${date}.`);
+      }
+    }
+  }
+
+  for (const block of blocks) {
+    const task = taskMap.get(block.taskId);
+    if (!task) continue;
+    for (const dependencyId of task.dependsOnTaskIds ?? []) {
+      const dependency = taskMap.get(dependencyId);
+      if (dependency?.status === 'Completed') continue;
+      const dependencyBlock = blocksByTaskId.get(dependencyId);
+      if (
+        !dependencyBlock ||
+        dependencyBlock.date > block.date ||
+        (dependencyBlock.date === block.date && dependencyBlock.startTime >= block.startTime)
+      ) {
+        warnings.push(`Existing plan conflicts with the prerequisite order for "${task.title}".`);
       }
     }
   }
@@ -324,40 +380,86 @@ export function generateMockSchedule(request: ScheduleRequest): SchedulePreview 
   const candidates = sortTasks(
     request.tasks.filter((task) => task.status !== 'Completed' && !taskIdsIncluded.has(task.id))
   );
-  for (const task of candidates) {
-    const duration = Math.max(5, task.estimatedDurationMinutes ?? request.settings.defaultEstimatedDurationMinutes);
-    const eligibleDates = workingDates.filter((date) => !task.deadlineDate || task.deadlineDate < request.startDate || date <= task.deadlineDate);
-    const destination = eligibleDates
-      .filter((date) => (occupiedMinutes.get(date) ?? 0) + duration <= dailyLimit)
-      .sort((a, b) => (occupiedMinutes.get(a) ?? 0) - (occupiedMinutes.get(b) ?? 0))[0];
-
-    if (!destination) {
-      unscheduled.push({
-        taskId: task.id,
-        reason: task.deadlineDate && task.deadlineDate < request.startDate
-          ? 'Overdue task does not fit in the available recovery window.'
-          : 'No available time slot before the deadline within the selected capacity.',
-      });
-      continue;
+  const pending = new Map(candidates.map((task) => [task.id, task]));
+  while (pending.size > 0) {
+    const ready = sortTasks(
+      Array.from(pending.values()).filter((task) =>
+        (task.dependsOnTaskIds ?? []).every((dependencyId) => {
+          const dependency = taskMap.get(dependencyId);
+          return dependency?.status === 'Completed' || blocksByTaskId.has(dependencyId);
+        })
+      )
+    );
+    if (ready.length === 0) {
+      for (const task of pending.values()) {
+        const blockedByCycle = (task.dependsOnTaskIds ?? []).some((id) => pending.has(id));
+        unscheduled.push({
+          taskId: task.id,
+          reason: blockedByCycle
+            ? 'A dependency cycle or unscheduled prerequisite prevents this task from being planned.'
+            : 'A required prerequisite is missing or could not be scheduled.',
+        });
+      }
+      break;
     }
 
-    const used = occupiedMinutes.get(destination) ?? 0;
-    const start = startMinute + used;
-    blocks.push({
-      taskId: task.id,
-      date: destination,
-      startTime: formatTime(start),
-      endTime: formatTime(start + duration),
-      durationMinutes: duration,
-      rationale: task.deadlineDate && task.deadlineDate <= destination
-        ? 'Placed on its deadline date and prioritized by urgency.'
-        : task.priority === 'Critical' || task.priority === 'High'
-          ? 'Prioritized by task priority and available capacity.'
-          : 'Placed in the lightest available workday.',
-      isExisting: false,
-    });
-    occupiedMinutes.set(destination, used + duration + DEFAULT_BUFFER_MINUTES);
-    taskIdsIncluded.add(task.id);
+    for (const task of ready) {
+      pending.delete(task.id);
+      const dependencies = (task.dependsOnTaskIds ?? [])
+        .map((id) => blocksByTaskId.get(id))
+        .filter((block): block is ScheduleBlock => Boolean(block));
+      const earliestDependencyDate = dependencies.reduce(
+        (latest, dependency) => dependency.date > latest ? dependency.date : latest,
+        request.startDate
+      );
+      const duration = Math.max(5, task.estimatedDurationMinutes ?? request.settings.defaultEstimatedDurationMinutes);
+      const eligibleDates = workingDates.filter(
+        (date) =>
+          date >= earliestDependencyDate &&
+          date >= (request.minimumPlannedDates?.[task.id] ?? request.startDate) &&
+          (!task.deadlineDate || task.deadlineDate < request.startDate || date <= task.deadlineDate)
+      );
+      const destination = eligibleDates
+        .filter((date) => (occupiedMinutes.get(date) ?? 0) + duration <= dailyLimit)
+        .sort((a, b) => {
+          const preferred = request.minimumPlannedDates?.[task.id];
+          if (preferred && a === preferred) return -1;
+          if (preferred && b === preferred) return 1;
+          return (occupiedMinutes.get(a) ?? 0) - (occupiedMinutes.get(b) ?? 0);
+        })[0];
+
+      if (!destination) {
+        unscheduled.push({
+          taskId: task.id,
+          reason: task.deadlineDate && task.deadlineDate < request.startDate
+            ? 'Overdue task does not fit in the available recovery window.'
+            : 'No available time slot after its prerequisites and before the deadline.',
+        });
+        continue;
+      }
+
+      const used = occupiedMinutes.get(destination) ?? 0;
+      const start = startMinute + used;
+      const block: ScheduleBlock = {
+        taskId: task.id,
+        date: destination,
+        startTime: formatTime(start),
+        endTime: formatTime(start + duration),
+        durationMinutes: duration,
+        rationale: dependencies.length > 0
+          ? 'Placed after its scheduled prerequisites.'
+          : task.deadlineDate && task.deadlineDate <= destination
+            ? 'Placed on its deadline date and prioritized by urgency.'
+            : task.priority === 'Critical' || task.priority === 'High'
+              ? 'Prioritized by task priority and available capacity.'
+              : 'Placed in the lightest available workday.',
+        isExisting: false,
+      };
+      blocks.push(block);
+      blocksByTaskId.set(task.id, block);
+      occupiedMinutes.set(destination, used + duration + DEFAULT_BUFFER_MINUTES);
+      taskIdsIncluded.add(task.id);
+    }
   }
 
   const preview: SchedulePreview = {
@@ -375,11 +477,267 @@ export function generateMockSchedule(request: ScheduleRequest): SchedulePreview 
   return validateSchedulePreview(preview, request.allTasks);
 }
 
+export function generateWhatIfPreview(
+  request: ScheduleRequest,
+  scenario: {
+    availableHoursPerDay: number;
+    plannedDateOverrides?: Record<string, string>;
+    deadlineOverrides?: Record<string, string>;
+    minimumPlannedDates?: Record<string, string>;
+  }
+): WhatIfPreview {
+  const activeTasks = request.allTasks.filter((task) => task.status !== 'Completed');
+  const baseline = generateMockSchedule({
+    ...request,
+    tasks: request.tasks.filter((task) => task.status !== 'Completed'),
+    allTasks: request.allTasks,
+    availableHoursPerDay: Math.max(0.5, request.settings.dailyCapacityMinutes / 60),
+    movableTaskIds: [],
+    minimumPlannedDates: {},
+  });
+  const plannedOverrides = scenario.plannedDateOverrides ?? {};
+  const deadlineOverrides = scenario.deadlineOverrides ?? {};
+  const changedTaskIds = Array.from(new Set([
+    ...Object.keys(plannedOverrides),
+    ...Object.keys(deadlineOverrides),
+  ]));
+  const scenarioTasks = request.allTasks.map((task) => ({
+    ...task,
+    ...(plannedOverrides[task.id] ? { plannedDate: plannedOverrides[task.id] } : {}),
+    ...(deadlineOverrides[task.id] ? { deadlineDate: deadlineOverrides[task.id] } : {}),
+  }));
+  const scenarioTaskMap = new Map(scenarioTasks.map((task) => [task.id, task]));
+  const alternative = generateMockSchedule({
+    ...request,
+    tasks: request.tasks
+      .filter((task) => task.status !== 'Completed')
+      .map((task) => scenarioTaskMap.get(task.id) ?? task),
+    allTasks: scenarioTasks,
+    availableHoursPerDay: scenario.availableHoursPerDay,
+    movableTaskIds: Array.from(new Set([...(request.movableTaskIds ?? []), ...changedTaskIds])),
+    minimumPlannedDates: scenario.minimumPlannedDates ?? plannedOverrides,
+  });
+  const baselineById = new Map(baseline.blocks.map((block) => [block.taskId, block]));
+  const alternativeById = new Map(alternative.blocks.map((block) => [block.taskId, block]));
+  const horizonEnd = addDaysToDateString(request.startDate, request.days - 1);
+  const differences = activeTasks.flatMap((task): WhatIfDifference[] => {
+    const plannedDate = task.plannedDate &&
+      task.plannedDate >= request.startDate &&
+      task.plannedDate <= horizonEnd
+      ? task.plannedDate
+      : null;
+    const currentDate = baselineById.get(task.id)?.date ?? plannedDate;
+    const alternativeDate = alternativeById.get(task.id)?.date ?? null;
+    if (currentDate === alternativeDate) return [];
+    return [{
+      task,
+      currentDate,
+      alternativeDate,
+      status: currentDate && alternativeDate
+        ? 'moved'
+        : alternativeDate
+          ? 'added'
+          : 'removed',
+    }];
+  });
+  const deadlineRisks = new Map<string, WhatIfPreview['deadlineRisks'][number]>();
+  for (const task of activeTasks) {
+    const alternativeDate = alternativeById.get(task.id)?.date ?? null;
+    const taskWithScenarioDeadline = scenarioTaskMap.get(task.id) ?? task;
+    const missedDeadline = Boolean(
+      taskWithScenarioDeadline.deadlineDate &&
+      (!alternativeDate || alternativeDate > taskWithScenarioDeadline.deadlineDate) &&
+      taskWithScenarioDeadline.deadlineDate <= horizonEnd
+    );
+    if (missedDeadline && taskWithScenarioDeadline.deadlineDate) {
+      deadlineRisks.set(task.id, {
+        taskId: task.id,
+        title: task.title,
+        plannedDate: alternativeDate,
+        deadlineDate: taskWithScenarioDeadline.deadlineDate,
+      });
+    }
+  }
+
+  const tradeOffs: string[] = [];
+  const baselineHours = Math.max(0.5, request.settings.dailyCapacityMinutes / 60);
+  if (scenario.availableHoursPerDay < baselineHours) {
+    tradeOffs.push(`Capacity falls from ${baselineHours} to ${scenario.availableHoursPerDay} hours per day.`);
+  } else if (scenario.availableHoursPerDay > baselineHours) {
+    tradeOffs.push(`The scenario adds ${scenario.availableHoursPerDay - baselineHours} hours of daily capacity.`);
+  }
+  const movedCount = differences.filter((difference) => difference.status === 'moved').length;
+  const removedCount = differences.filter((difference) => difference.status === 'removed').length;
+  if (movedCount > 0) tradeOffs.push(`${movedCount} task${movedCount === 1 ? '' : 's'} shift to different dates.`);
+  if (removedCount > 0) tradeOffs.push(`${removedCount} task${removedCount === 1 ? '' : 's'} no longer fit in the schedule.`);
+  if (Object.keys(deadlineOverrides).length > 0) {
+    tradeOffs.push('Hypothetical deadlines are used for risk analysis only; applying this plan never changes task deadlines.');
+  }
+  if (alternative.warnings.length > 0) {
+    tradeOffs.push('Some existing commitments or prerequisite orders conflict with the alternative plan.');
+  }
+  if (tradeOffs.length === 0) tradeOffs.push('The alternative plan has no date changes or capacity trade-offs for the selected tasks.');
+
+  return {
+    baseline,
+    alternative: {
+      ...alternative,
+      explanation: 'What-if preview only. Your actual task dates and deadlines are unchanged until you explicitly apply the plan.',
+    },
+    differences,
+    deadlineRisks: Array.from(deadlineRisks.values()),
+    tradeOffs,
+  };
+}
+
+export async function generateWhatIfPreviewAsync(
+  request: ScheduleRequest,
+  scenario: {
+    availableHoursPerDay: number;
+    plannedDateOverrides?: Record<string, string>;
+    deadlineOverrides?: Record<string, string>;
+    minimumPlannedDates?: Record<string, string>;
+  }
+): Promise<WhatIfPreview> {
+  if (!configuredBackendUrl()) return generateWhatIfPreview(request, scenario);
+  try {
+    const response = await requestBackend<{ preview: unknown }>('what-if', {
+      tasks: request.tasks.map((task) => task.id),
+      allTasks: request.allTasks.map((task) => task.id),
+      startDate: request.startDate,
+      days: request.days,
+      availableHoursPerDay: request.availableHoursPerDay,
+      movableTaskIds: request.movableTaskIds ?? [],
+      scenario,
+    });
+    if (!response.preview || typeof response.preview !== 'object') {
+      throw new Error('The AI service returned an invalid what-if preview.');
+    }
+    const candidate = response.preview as Record<string, unknown>;
+    const baseline = validateSchedulePreview(candidate.baseline, request.allTasks);
+    const alternative = validateSchedulePreview(candidate.alternative, request.allTasks);
+    const activeTasks = request.allTasks.filter((task) => task.status !== 'Completed');
+    const baselineById = new Map(baseline.blocks.map((block) => [block.taskId, block.date]));
+    const alternativeById = new Map(alternative.blocks.map((block) => [block.taskId, block.date]));
+    const horizonEnd = addDaysToDateString(request.startDate, request.days - 1);
+    const differences = activeTasks.flatMap((task): WhatIfDifference[] => {
+      const currentDate = baselineById.get(task.id) ?? (
+        task.plannedDate && task.plannedDate >= request.startDate && task.plannedDate <= horizonEnd
+          ? task.plannedDate
+          : null
+      );
+      const alternativeDate = alternativeById.get(task.id) ?? null;
+      if (currentDate === alternativeDate) return [];
+      return [{
+        task,
+        currentDate,
+        alternativeDate,
+        status: currentDate && alternativeDate ? 'moved' : alternativeDate ? 'added' : 'removed',
+      }];
+    });
+    const deadlineRisks = activeTasks.flatMap((task) => {
+      const deadlineDate = scenario.deadlineOverrides?.[task.id] ?? task.deadlineDate;
+      const plannedDate = alternativeById.get(task.id) ?? null;
+      if (!deadlineDate || deadlineDate > horizonEnd || (plannedDate && plannedDate <= deadlineDate)) return [];
+      return [{ taskId: task.id, title: task.title, plannedDate, deadlineDate }];
+    });
+    const tradeOffs = candidate.tradeOffs;
+    if (!Array.isArray(tradeOffs) || !tradeOffs.every((item) => typeof item === 'string')) {
+      throw new Error('The AI service returned invalid scenario trade-offs.');
+    }
+    return { baseline, alternative, differences, deadlineRisks, tradeOffs };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      'status' in error &&
+      error.status === 503 &&
+      error.message.includes('AI service is not configured')
+    ) {
+      const localPreview = generateWhatIfPreview(request, scenario);
+      return {
+        ...localPreview,
+        tradeOffs: [
+          ...localPreview.tradeOffs,
+          'AI is not configured on the backend; this preview uses the local schedule estimator.',
+        ],
+      };
+    }
+    throw error;
+  }
+}
+
+export function parseWhatIfPrompt(
+  text: string,
+  tasks: Task[],
+  today = getTodayDateString()
+): WhatIfPromptHints {
+  const hints: WhatIfPromptHints = {};
+  const normalized = text.toLowerCase();
+  const numberWords: Record<string, number> = {
+    one: 1,
+    two: 2,
+    three: 3,
+    four: 4,
+    five: 5,
+    six: 6,
+  };
+  const hoursMatch = /\b(\d+(?:\.\d+)?|one|two|three|four|five|six)\s+hours?\b/i.exec(normalized);
+  if (hoursMatch) hints.availableHoursPerDay = Number(hoursMatch[1]) || numberWords[hoursMatch[1]];
+
+  const datePhrase = /\b(?:day after tomorrow|tomorrow|today|next\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday)|by\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/i.exec(normalized)?.[0];
+  if (datePhrase) {
+    const weekday = /^(?:by\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)$/i.exec(datePhrase)?.[1];
+    const resolved = resolveDeadline(weekday ? `next ${weekday}` : datePhrase, today);
+    if (resolved) hints.startDate = resolved;
+  } else if (/\bnext week\b/i.test(normalized)) {
+    const [year, month, day] = today.split('-').map(Number);
+    const weekday = new Date(year, month - 1, day).getDay();
+    hints.startDate = addDaysToDateString(today, ((8 - weekday) % 7) || 7);
+  }
+
+  if (/\b(?:weekly|next week|by\s+(?:sunday|monday|tuesday|wednesday|thursday|friday|saturday))\b/i.test(normalized)) {
+    const start = hints.startDate ?? today;
+    const end = /\bby\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i.exec(normalized)?.[1];
+    if (end) {
+      const target = resolveDeadline(`next ${end}`, today);
+      if (target) hints.days = Math.min(14, Math.max(1, daysBetweenDates(start, target) + 1));
+    } else {
+      hints.days = 7;
+    }
+  } else if (hints.startDate) {
+    hints.days = 1;
+  }
+
+  if (/\b(?:postpone|delay|push|move)\b/i.test(normalized)) {
+    const matchingTask = tasks
+      .filter((task) => task.status !== 'Completed')
+      .map((task) => ({
+        task,
+        score: task.title.toLowerCase().split(/\W+/).filter((word) => word.length > 2 && normalized.includes(word)).length,
+      }))
+      .sort((a, b) => b.score - a.score)[0];
+    if (matchingTask?.score) hints.taskIdToPostpone = matchingTask.task.id;
+  }
+
+  if (/\bfinish\b.*\b(?:all|every)\b.*\bpending\b|\bfinish all pending\b/i.test(normalized)) {
+    hints.finishAllPendingByDate = hints.startDate ?? addDaysToDateString(today, 7);
+    hints.days = Math.min(14, Math.max(1, daysBetweenDates(today, hints.finishAllPendingByDate) + 1));
+    hints.startDate = today;
+  }
+  return hints;
+}
+
+function daysBetweenDates(start: string, end: string): number {
+  const [startYear, startMonth, startDay] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  return Math.round((Date.UTC(endYear, endMonth - 1, endDay) - Date.UTC(startYear, startMonth - 1, startDay)) / 86_400_000);
+}
+
 export function validateSchedulePreview(value: unknown, tasks: Task[]): SchedulePreview {
   if (!value || typeof value !== 'object') throw new Error('AI response must contain a schedule object.');
   const candidate = value as Record<string, unknown>;
   if (!isValidDateString(candidate.startDate) || !Number.isInteger(candidate.days) ||
-    ![1, 7].includes(Number(candidate.days)) || !Array.isArray(candidate.blocks) ||
+    Number(candidate.days) < 1 || Number(candidate.days) > 14 || !Array.isArray(candidate.blocks) ||
     !Array.isArray(candidate.unscheduled) || !Array.isArray(candidate.warnings) ||
     typeof candidate.explanation !== 'string') {
     throw new Error('AI returned an invalid schedule structure.');
@@ -466,20 +824,93 @@ function dateIsWithinSchedule(date: unknown, startDate: unknown, days: number): 
 }
 
 function configuredBackendUrl(): string | null {
-  const configured = import.meta.env.VITE_AI_BACKEND_URL?.trim();
-  return configured ? configured.replace(/\/+$/, '') : null;
+  const configured = viteEnv.VITE_AI_BACKEND_URL?.trim();
+  if (configured) return configured.replace(/\/+$/, '');
+  if (!cloudAuthEnabled) return null;
+  return (viteEnv.VITE_API_URL?.trim() || '/api').replace(/\/+$/, '');
 }
 
 async function requestBackend<T>(action: string, payload: unknown): Promise<T> {
   const baseUrl = configuredBackendUrl();
   if (!baseUrl) throw new Error('AI backend is not configured.');
-  const response = await fetch(`${baseUrl}/workflow/${action}`, {
+  const token = await getAccessToken();
+  const response = await fetch(`${baseUrl}/ai/${action}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
     body: JSON.stringify(payload),
   });
-  if (!response.ok) throw new Error(`AI service returned HTTP ${response.status}.`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: string } | null;
+    const error = new Error(body?.message ?? `AI service returned HTTP ${response.status}.`);
+    Object.assign(error, { status: response.status });
+    throw error;
+  }
   return response.json() as Promise<T>;
+}
+
+function validateWorkflowAssistantResult(value: unknown): WorkflowAssistantResult {
+  if (!value || typeof value !== 'object') throw new Error('The AI service returned an invalid chat response.');
+  const result = value as Record<string, unknown>;
+  if (typeof result.responseText !== 'string' || !result.responseText.trim()) {
+    throw new Error('The AI service returned an invalid chat response.');
+  }
+  if (result.action === 'answer') return { action: 'answer', responseText: result.responseText };
+  if (
+    result.action === 'priorities' &&
+    Array.isArray(result.taskIds) &&
+    result.taskIds.every((id) => typeof id === 'string')
+  ) {
+    return { action: 'priorities', responseText: result.responseText, taskIds: result.taskIds };
+  }
+  if (
+    result.action === 'workload' &&
+    ['activeCount', 'estimatedMinutes', 'capacityMinutes', 'overdueCount'].every((key) =>
+      Number.isFinite(result[key])
+    )
+  ) {
+    return {
+      action: 'workload',
+      responseText: result.responseText,
+      activeCount: result.activeCount as number,
+      estimatedMinutes: result.estimatedMinutes as number,
+      capacityMinutes: result.capacityMinutes as number,
+      overdueCount: result.overdueCount as number,
+    };
+  }
+  throw new Error('The AI service returned an unsupported chat response.');
+}
+
+export function isAiBackendConfigured(): boolean {
+  return Boolean(configuredBackendUrl());
+}
+
+export async function analyzeProgressWithAi(
+  period: 'day' | 'week',
+  today = getTodayDateString()
+): Promise<AiProgressInsights | null> {
+  if (!configuredBackendUrl()) return null;
+  const response = await requestBackend<{ insights: unknown }>('analyze-progress', { period, today });
+  if (!response.insights || typeof response.insights !== 'object') {
+    throw new Error('The AI service returned invalid progress insights.');
+  }
+  const insights = response.insights as Record<string, unknown>;
+  if (
+    typeof insights.summary !== 'string' ||
+    !Array.isArray(insights.recommendations) ||
+    !insights.recommendations.every((item) => typeof item === 'string') ||
+    !Array.isArray(insights.risks) ||
+    !insights.risks.every((item) => typeof item === 'string')
+  ) {
+    throw new Error('The AI service returned invalid progress insights.');
+  }
+  return {
+    summary: insights.summary,
+    recommendations: insights.recommendations,
+    risks: insights.risks,
+  };
 }
 
 export async function generateTaskSuggestions(
@@ -488,22 +919,23 @@ export async function generateTaskSuggestions(
 ): Promise<TaskSuggestion[]> {
   const backendUrl = configuredBackendUrl();
   if (!backendUrl) return validateTaskSuggestions(parseNaturalLanguageTasks(text, today));
-  const response = await requestBackend<{ suggestions: unknown }>('parse-tasks', { text, today });
+  const response = await requestBackend<{ suggestions: unknown }>('create-task', { text, today });
   return validateTaskSuggestions(response.suggestions);
 }
 
 export async function generateSchedule(request: ScheduleRequest): Promise<SchedulePreview> {
   if (!configuredBackendUrl()) return generateMockSchedule(request);
-  const response = await requestBackend<{ schedule: unknown }>('generate-schedule', {
-    tasks: request.tasks,
-    allTasks: request.allTasks,
-    dailyPlans: request.dailyPlans,
+  const response = await requestBackend<{ schedule: unknown }>(
+    request.movableTaskIds?.length ? 'reschedule' : 'generate-schedule',
+    {
+    tasks: request.tasks.map((task) => task.id),
+    allTasks: request.allTasks.map((task) => task.id),
     startDate: request.startDate,
     days: request.days,
     availableHoursPerDay: request.availableHoursPerDay,
-    preferences: request.settings,
     movableTaskIds: request.movableTaskIds ?? [],
-  });
+    }
+  );
   return validateSchedulePreview(response.schedule, request.allTasks);
 }
 
@@ -529,7 +961,16 @@ export async function processAssistantRequest(
   }
 
   const activeTasks = tasks.filter((task) => task.status !== 'Completed');
-  if (/\b(workload|capacity|how much|overloaded|load)\b/.test(normalized)) {
+  const isWorkloadQuestion = /\b(workload|capacity|how much|overloaded|load)\b/.test(normalized);
+  const isPriorityQuestion = /\b(priorit\w*|what should i do|most important)\b/.test(normalized);
+  const isReschedule = /\b(reschedule|rebalance|missed|move pending)\b/.test(normalized);
+  const isWeekly = /\b(week|weekly)\b/.test(normalized);
+  const isScheduleRequest = /\b(schedule|plan|reschedule|rebalance|missed|move pending)\b/.test(normalized);
+  if (configuredBackendUrl() && (isWorkloadQuestion || isPriorityQuestion || !isScheduleRequest)) {
+    const response = await requestBackend<unknown>('chat', { text, today });
+    return validateWorkflowAssistantResult(response);
+  }
+  if (isWorkloadQuestion) {
     const estimatedMinutes = activeTasks.reduce(
       (total, task) => total + (task.estimatedDurationMinutes ?? settings.defaultEstimatedDurationMinutes),
       0
@@ -544,7 +985,7 @@ export async function processAssistantRequest(
     };
   }
 
-  if (/\b(priorit|what should i do|most important)\b/.test(normalized)) {
+  if (isPriorityQuestion) {
     const priorityTasks = sortTasks(activeTasks).slice(0, 5);
     return {
       action: 'priorities',
@@ -555,8 +996,12 @@ export async function processAssistantRequest(
     };
   }
 
-  const isReschedule = /\b(reschedule|rebalance|missed|move pending)\b/.test(normalized);
-  const isWeekly = /\b(week|weekly)\b/.test(normalized);
+  if (!isScheduleRequest && !configuredBackendUrl()) {
+    return {
+      action: 'answer',
+      responseText: 'I can help with task suggestions, prioritization, workload, and schedule plans. Connect the Gemini backend for open-ended workflow questions.',
+    };
+  }
   const days = isWeekly || isReschedule ? 7 : 1;
   const request: ScheduleRequest = {
     tasks: activeTasks,

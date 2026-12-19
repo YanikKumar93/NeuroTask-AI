@@ -39,6 +39,7 @@ export const TaskDetailDrawer: React.FC = () => {
     tasks,
     categories,
     projects,
+    goals,
     focusSessions,
     settings,
     selectedTaskId,
@@ -48,6 +49,7 @@ export const TaskDetailDrawer: React.FC = () => {
     updateTask,
     deleteTask,
     openEditTaskModal,
+    openTaskDetail,
     openRescheduleModal,
     openFocusMode,
     setSelectedProjectId,
@@ -61,6 +63,11 @@ export const TaskDetailDrawer: React.FC = () => {
 
   const category = categories.find((c) => c.id === task.categoryId);
   const project = projects.find((p) => p.id === task.projectId);
+  const goal = goals.find((item) => item.id === task.goalId);
+  const dependencies = (task.dependsOnTaskIds ?? [])
+    .map((id) => tasks.find((candidate) => candidate.id === id))
+    .filter((candidate): candidate is NonNullable<typeof candidate> => Boolean(candidate));
+  const blockedByDependencies = dependencies.some((dependency) => dependency.status !== 'Completed');
   const radarEntry = classifyTaskDeadline(task, settings.radarRules);
   const isCompleted = task.status === 'Completed';
   const overdue = radarEntry.classification === 'Overdue';
@@ -315,6 +322,34 @@ export const TaskDetailDrawer: React.FC = () => {
                 </div>
               </div>
             </div>
+
+            {(goal || dependencies.length > 0) && (
+              <section className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">Goal & prerequisites</h3>
+                {goal && (
+                  <button
+                    type="button"
+                    onClick={() => { setActivePage('goals'); closeTaskDetail(); }}
+                    className="mt-2 text-left text-sm font-medium text-emerald-700 hover:underline dark:text-emerald-300"
+                  >
+                    Goal: {goal.title}
+                  </button>
+                )}
+                {dependencies.length > 0 && (
+                  <div className="mt-2 space-y-1">
+                    <p className={`text-xs ${blockedByDependencies ? 'text-amber-600 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-300'}`}>
+                      {blockedByDependencies ? 'Waiting for prerequisites' : 'All prerequisites complete'}
+                    </p>
+                    {dependencies.map((dependency) => (
+                      <button key={dependency.id} type="button" onClick={() => openTaskDetail(dependency.id)} className="flex w-full items-center gap-2 text-left text-xs text-slate-600 hover:text-emerald-600 dark:text-slate-300">
+                        {dependency.status === 'Completed' ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Circle className="h-3.5 w-3.5 text-amber-500" />}
+                        {dependency.title}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
 
             {/* Smart Reminders */}
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2.5">

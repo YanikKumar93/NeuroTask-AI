@@ -7,6 +7,9 @@ import type {
   DailyPlan,
   DailyProductivityRecord,
   FocusSessionRecord,
+  GoalCreateInput,
+  GoalUpdateInput,
+  ProductivityGoal,
   HistoryEvent,
   HistoryEventType,
   HistoricalTaskSnapshot,
@@ -23,6 +26,8 @@ import type {
 import { normalizeTaskReminders, summarizeLegacyReminder } from '../utils/reminders';
 import { IndexedDBAdapter, mergeAppSettings } from './indexedDbAdapter';
 import { LocalStorageAdapter } from './localStorageAdapter';
+import { cloudAuthEnabled } from '../auth/supabaseClient';
+import { SupabaseApiAdapter } from './supabaseApiAdapter';
 import { createSeedData, DEFAULT_SETTINGS } from './seedData';
 import type { StorageAdapter, StorageMeta } from './types';
 import { buildDailyProductivityRecord } from '../utils/history';
@@ -35,11 +40,20 @@ function createId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function isValidDateOnly(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
 function normalizeTask(raw: Task): Task {
   const reminders = normalizeTaskReminders(raw);
   return {
     ...raw,
     plannedDate: raw.plannedDate ?? null,
+    dependsOnTaskIds: Array.from(new Set(raw.dependsOnTaskIds ?? [])),
+    goalId: raw.goalId ?? null,
     reminders,
     reminder: summarizeLegacyReminder(reminders),
   };
@@ -55,14 +69,15 @@ export class ProductivityRepository {
   private dailyPlans: DailyPlan[] = [];
   private dailyProductivityRecords: DailyProductivityRecord[] = [];
   private focusSessions: FocusSessionRecord[] = [];
+  private goals: ProductivityGoal[] = [];
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private initialized = false;
 
   constructor(adapter?: StorageAdapter) {
-    this.adapter = adapter ?? new IndexedDBAdapter();
+    this.adapter = adapter ?? (cloudAuthEnabled ? new SupabaseApiAdapter() : new IndexedDBAdapter());
   }
 
-  getStorageKind(): 'indexeddb' | 'localstorage' {
+  getStorageKind(): 'indexeddb' | 'localstorage' | 'supabase' {
     return this.adapter.kind;
   }
 
@@ -91,12 +106,13 @@ export class ProductivityRepository {
       this.dailyPlans = seeded.dailyPlans;
       this.dailyProductivityRecords = [];
       this.focusSessions = [];
+      this.goals = [];
       this.settings = mergeAppSettings(DEFAULT_SETTINGS);
 
       const meta: StorageMeta = {
         id: 'app_meta',
         seeded: true,
-        schemaVersion: 5,
+        schemaVersion: 6,
         lastUpdatedAt: new Date().toISOString(),
       };
       await this.adapter.replaceSnapshot(this.getSnapshot(), meta);
@@ -109,11 +125,12 @@ export class ProductivityRepository {
       this.dailyPlans = state.dailyPlans ?? [];
       this.dailyProductivityRecords = state.dailyProductivityRecords ?? [];
       this.focusSessions = state.focusSessions ?? [];
+      this.goals = state.goals ?? [];
       this.settings = mergeAppSettings(DEFAULT_SETTINGS, state.settings);
-      if (state.meta && state.meta.schemaVersion < 5) {
+      if (state.meta && state.meta.schemaVersion < 6) {
         await this.adapter.saveMeta({
           ...state.meta,
-          schemaVersion: 5,
+          schemaVersion: 6,
           lastUpdatedAt: new Date().toISOString(),
         });
       }
@@ -125,7 +142,7 @@ export class ProductivityRepository {
 
   getSnapshot(): PersistedSnapshot {
     return {
-      version: 5,
+      version: 6,
       tasks: [...this.tasks],
       projects: [...this.projects],
       categories: [...this.categories],
@@ -134,13 +151,14 @@ export class ProductivityRepository {
       dailyPlans: [...this.dailyPlans],
       dailyProductivityRecords: [...this.dailyProductivityRecords],
       focusSessions: [...this.focusSessions],
+      goals: [...this.goals],
       settings: mergeAppSettings(DEFAULT_SETTINGS, this.settings),
     };
   }
 
   private async logEvent(
     type: HistoryEventType,
-    entityType: 'task' | 'project' | 'category' | 'daily_plan',
+    entityType: 'task' | 'project' | 'category' | 'daily_plan' | 'goal',
     entityId: string,
     entityTitle: string,
     metadata?: Record<string, string | number | boolean | null>,
@@ -179,7 +197,34 @@ export class ProductivityRepository {
       isTodaysFocus: task.isTodaysFocus,
       completedAt: task.completedAt,
       createdAt: task.createdAt,
+      dependsOnTaskIds: [...(task.dependsOnTaskIds ?? [])],
+      goalId: task.goalId ?? null,
     };
+  }
+
+  private validateTaskDependencies(taskId: string, dependencyIds: string[]): string[] {
+    const normalized = Array.from(new Set(dependencyIds));
+    if (normalized.includes(taskId)) throw new Error('A task cannot depend on itself.');
+    const taskMap = new Map(this.tasks.map((task) => [task.id, task]));
+    for (const dependencyId of normalized) {
+      if (!taskMap.has(dependencyId)) throw new Error('A dependency must reference an existing task.');
+    }
+
+    const visited = new Set<string>();
+    const reachesTask = (currentId: string): boolean => {
+      if (currentId === taskId) return true;
+      if (visited.has(currentId)) return false;
+      visited.add(currentId);
+      return (taskMap.get(currentId)?.dependsOnTaskIds ?? []).some(reachesTask);
+    };
+    if (normalized.some(reachesTask)) throw new Error('This dependency would create a task cycle.');
+    return normalized;
+  }
+
+  private validateGoalId(goalId: string | null | undefined): void {
+    if (goalId && !this.goals.some((goal) => goal.id === goalId)) {
+      throw new Error('Choose an existing goal for this task.');
+    }
   }
 
   // ---- TASKS ----
@@ -188,10 +233,15 @@ export class ProductivityRepository {
     const now = new Date().toISOString();
     const isDone = input.status === 'Completed';
     const reminders = normalizeTaskReminders(input);
+    const id = createId('task');
+    const dependencies = this.validateTaskDependencies(id, input.dependsOnTaskIds ?? []);
+    this.validateGoalId(input.goalId);
     const task: Task = {
       ...input,
-      id: createId('task'),
+      id,
       plannedDate: input.plannedDate ?? null,
+      dependsOnTaskIds: dependencies,
+      goalId: input.goalId ?? null,
       createdAt: now,
       updatedAt: now,
       completedAt: isDone ? (input.completedAt ?? now) : null,
@@ -224,6 +274,13 @@ export class ProductivityRepository {
     if (!existing) {
       throw new Error(`Task not found: ${id}`);
     }
+    if (patch.dependsOnTaskIds !== undefined) {
+      patch = {
+        ...patch,
+        dependsOnTaskIds: this.validateTaskDependencies(id, patch.dependsOnTaskIds),
+      };
+    }
+    if (patch.goalId !== undefined) this.validateGoalId(patch.goalId);
 
     const now = new Date().toISOString();
     const nextStatus = patch.status ?? existing.status;
@@ -281,6 +338,13 @@ export class ProductivityRepository {
       { key: 'description', type: 'task_description_updated', previous: existing.description, next: updated.description },
       { key: 'projectId', type: 'task_project_changed', previous: existing.projectId, next: updated.projectId },
       { key: 'categoryId', type: 'task_category_changed', previous: existing.categoryId, next: updated.categoryId },
+      {
+        key: 'dependsOnTaskIds',
+        type: 'task_dependency_changed',
+        previous: JSON.stringify(existing.dependsOnTaskIds ?? []),
+        next: JSON.stringify(updated.dependsOnTaskIds ?? []),
+      },
+      { key: 'goalId', type: 'task_updated', previous: existing.goalId ?? null, next: updated.goalId ?? null },
     ];
     let loggedChanges = 0;
     for (const change of fieldChanges) {
@@ -354,7 +418,7 @@ export class ProductivityRepository {
       loggedChanges++;
     }
     if (loggedChanges === 0 || Object.keys(patch).some((key) =>
-      !['title', 'status', 'priority', 'deadlineDate', 'plannedDate', 'description', 'projectId', 'categoryId', 'isTodaysFocus', 'completedAt'].includes(key)
+      !['title', 'status', 'priority', 'deadlineDate', 'plannedDate', 'description', 'projectId', 'categoryId', 'isTodaysFocus', 'completedAt', 'dependsOnTaskIds', 'goalId'].includes(key)
     )) {
       await this.logEvent('task_updated', 'task', updated.id, updated.title, undefined, {
         taskSnapshot: snapshot,
@@ -368,11 +432,27 @@ export class ProductivityRepository {
     const existing = this.tasks.find((t) => t.id === id);
     if (!existing) return;
     const snapshot = this.snapshotTask(existing);
-    this.tasks = this.tasks.filter((t) => t.id !== id);
+    const dependencyChanges: Task[] = [];
+    this.tasks = this.tasks
+      .filter((task) => task.id !== id)
+      .map((task) => {
+        const dependencies = (task.dependsOnTaskIds ?? []).filter((taskId) => taskId !== id);
+        if (dependencies.length === (task.dependsOnTaskIds ?? []).length) return task;
+        const updated = { ...task, dependsOnTaskIds: dependencies, updatedAt: new Date().toISOString() };
+        dependencyChanges.push(updated);
+        return updated;
+      });
     await this.adapter.saveTasks(this.tasks);
     await this.logEvent('task_deleted', 'task', existing.id, existing.title, undefined, {
       taskSnapshot: snapshot,
     });
+    for (const task of dependencyChanges) {
+      await this.logEvent('task_dependency_changed', 'task', task.id, task.title, {
+        removedDependencyId: id,
+      }, {
+        taskSnapshot: this.snapshotTask(task),
+      });
+    }
 
     // Clean task from any DailyPlans
     let plansChanged = false;
@@ -702,6 +782,96 @@ export class ProductivityRepository {
     return session;
   }
 
+  // ---- LONG-TERM GOALS ----
+
+  private validateMilestones(milestones: ProductivityGoal['milestones']): ProductivityGoal['milestones'] {
+    const ids = new Set<string>();
+    return milestones.map((milestone) => {
+      const title = milestone.title.trim();
+      if (!title) throw new Error('Milestone titles cannot be empty.');
+      if (!milestone.id || ids.has(milestone.id)) throw new Error('Milestone identifiers must be unique.');
+      ids.add(milestone.id);
+      if (milestone.dueDate && !isValidDateOnly(milestone.dueDate)) {
+        throw new Error('Milestone dates must use YYYY-MM-DD.');
+      }
+      if (milestone.completedAt && !Number.isFinite(Date.parse(milestone.completedAt))) {
+        throw new Error('Milestone completion time is invalid.');
+      }
+      return { ...milestone, title };
+    });
+  }
+
+  async createGoal(input: GoalCreateInput): Promise<ProductivityGoal> {
+    const title = input.title.trim();
+    if (!title || title.length > 120) throw new Error('Goal titles must contain 1 to 120 characters.');
+    if (input.targetDate && !isValidDateOnly(input.targetDate)) {
+      throw new Error('Goal target dates must use YYYY-MM-DD.');
+    }
+    const now = new Date().toISOString();
+    const goal: ProductivityGoal = {
+      ...input,
+      title,
+      milestones: this.validateMilestones(input.milestones),
+      id: createId('goal'),
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.goals = [goal, ...this.goals];
+    await this.adapter.saveGoals(this.goals);
+    await this.logEvent('goal_created', 'goal', goal.id, goal.title, {
+      targetDate: goal.targetDate,
+      milestoneCount: goal.milestones.length,
+    });
+    return goal;
+  }
+
+  async updateGoal(id: string, patch: GoalUpdateInput): Promise<ProductivityGoal> {
+    const existing = this.goals.find((goal) => goal.id === id);
+    if (!existing) throw new Error(`Goal not found: ${id}`);
+    const title = patch.title === undefined ? existing.title : patch.title.trim();
+    if (!title || title.length > 120) throw new Error('Goal titles must contain 1 to 120 characters.');
+    const targetDate = patch.targetDate === undefined ? existing.targetDate : patch.targetDate;
+    if (targetDate && !isValidDateOnly(targetDate)) {
+      throw new Error('Goal target dates must use YYYY-MM-DD.');
+    }
+    const updated: ProductivityGoal = {
+      ...existing,
+      ...patch,
+      title,
+      targetDate,
+      milestones: this.validateMilestones(patch.milestones ?? existing.milestones),
+      updatedAt: new Date().toISOString(),
+    };
+    this.goals = this.goals.map((goal) => goal.id === id ? updated : goal);
+    await this.adapter.saveGoals(this.goals);
+    const milestoneChanges = JSON.stringify(existing.milestones) !== JSON.stringify(updated.milestones);
+    await this.logEvent(
+      milestoneChanges ? 'goal_milestone_updated' : 'goal_updated',
+      'goal',
+      updated.id,
+      updated.title,
+      { milestoneChanges }
+    );
+    return updated;
+  }
+
+  async deleteGoal(id: string): Promise<void> {
+    const existing = this.goals.find((goal) => goal.id === id);
+    if (!existing) return;
+    const linkedTasks = this.tasks.filter((task) => task.goalId === id);
+    if (linkedTasks.length > 0) {
+      this.tasks = this.tasks.map((task) =>
+        task.goalId === id ? { ...task, goalId: null, updatedAt: new Date().toISOString() } : task
+      );
+      await this.adapter.saveTasks(this.tasks);
+    }
+    this.goals = this.goals.filter((goal) => goal.id !== id);
+    await this.adapter.saveGoals(this.goals);
+    await this.logEvent('goal_deleted', 'goal', existing.id, existing.title, {
+      unlinkedTaskCount: linkedTasks.length,
+    });
+  }
+
   // ---- CATEGORIES ----
 
   async createCategory(input: CategoryCreateInput): Promise<Category> {
@@ -899,7 +1069,7 @@ export class ProductivityRepository {
     validateBackup(snapshot);
     const restored: PersistedSnapshot = {
       ...snapshot,
-      version: 5,
+      version: 6,
       tasks: snapshot.tasks.map(normalizeTask),
       projects: snapshot.projects ?? [],
       categories: snapshot.categories,
@@ -908,13 +1078,14 @@ export class ProductivityRepository {
       dailyPlans: snapshot.dailyPlans ?? [],
       dailyProductivityRecords: snapshot.dailyProductivityRecords ?? [],
       focusSessions: snapshot.focusSessions ?? [],
+      goals: snapshot.goals ?? [],
       settings: mergeAppSettings(DEFAULT_SETTINGS, snapshot.settings),
     };
 
     const meta: StorageMeta = {
       id: 'app_meta',
       seeded: true,
-      schemaVersion: 5,
+      schemaVersion: 6,
       lastUpdatedAt: new Date().toISOString(),
     };
     await this.adapter.replaceSnapshot(restored, meta);
@@ -926,6 +1097,7 @@ export class ProductivityRepository {
     this.dailyPlans = restored.dailyPlans;
     this.dailyProductivityRecords = restored.dailyProductivityRecords ?? [];
     this.focusSessions = restored.focusSessions ?? [];
+    this.goals = restored.goals ?? [];
     this.settings = restored.settings;
     return this.getSnapshot();
   }
@@ -940,10 +1112,11 @@ export class ProductivityRepository {
     this.dailyPlans = seeded.dailyPlans;
     this.dailyProductivityRecords = [];
     this.focusSessions = [];
+    this.goals = [];
     const meta: StorageMeta = {
       id: 'app_meta',
       seeded: true,
-      schemaVersion: 5,
+      schemaVersion: 6,
       lastUpdatedAt: new Date().toISOString(),
     };
     await this.adapter.replaceSnapshot(this.getSnapshot(), meta);
@@ -958,10 +1131,11 @@ export class ProductivityRepository {
     this.dailyPlans = [];
     this.dailyProductivityRecords = [];
     this.focusSessions = [];
+    this.goals = [];
     const meta: StorageMeta = {
       id: 'app_meta',
       seeded: true,
-      schemaVersion: 5,
+      schemaVersion: 6,
       lastUpdatedAt: new Date().toISOString(),
     };
     await this.adapter.replaceSnapshot(this.getSnapshot(), meta);

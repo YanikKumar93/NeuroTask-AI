@@ -9,6 +9,8 @@ import { RescheduleTaskModal } from './components/tasks/RescheduleTaskModal';
 import { ProjectFormModal } from './components/projects/ProjectFormModal';
 import { CategoryManagerModal } from './components/categories/CategoryManagerModal';
 import { InAppToastStack } from './components/notifications/NotificationCenter';
+import { AuthProvider, useAuth } from './auth/AuthContext';
+import { AuthScreen } from './auth/AuthScreen';
 
 const DashboardPage = lazy(() =>
   import('./pages/DashboardPage').then((module) => ({ default: module.DashboardPage }))
@@ -39,6 +41,9 @@ const HistoryPage = lazy(() =>
 );
 const FocusModePage = lazy(() =>
   import('./pages/FocusModePage').then((module) => ({ default: module.FocusModePage }))
+);
+const GoalsPage = lazy(() =>
+  import('./pages/GoalsPage').then((module) => ({ default: module.GoalsPage }))
 );
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage }))
@@ -99,6 +104,8 @@ const WorkspaceShell: React.FC = () => {
         return <HistoryPage />;
       case 'focus':
         return null;
+      case 'goals':
+        return <GoalsPage />;
       case 'settings':
         return <SettingsPage />;
     }
@@ -159,10 +166,29 @@ const WorkspaceShell: React.FC = () => {
   );
 };
 
-export default function App() {
+const AuthenticatedApp: React.FC = () => {
+  const { enabled, loading, session, recoveryPending, error, configurationError } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[#0B1210] text-[#F1F5F2]">
+        <p className="text-sm text-[#A7B0AC]">Restoring your secure session...</p>
+      </div>
+    );
+  }
+  if ((enabled || error || configurationError) && (!session || recoveryPending)) return <AuthScreen />;
+
   return (
     <AppProvider>
       <WorkspaceShell />
     </AppProvider>
+  );
+};
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <AuthenticatedApp />
+    </AuthProvider>
   );
 }

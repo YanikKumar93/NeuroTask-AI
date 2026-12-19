@@ -70,6 +70,71 @@ export function classifyWorkloadRatio(
   return 'Overloaded';
 }
 
+export function getTaskPlanningWarnings(
+  relevantTasks: Task[],
+  allTasks: Task[],
+  settings: WorkloadSettings,
+  dateStr: string
+): string[] {
+  const taskMap = new Map(allTasks.map((task) => [task.id, task]));
+  const warnings = new Set<string>();
+  const deadlines = new Map<string, Task[]>();
+  const workingDays = settings.workingDays ?? DEFAULT_WORKLOAD_SETTINGS.workingDays;
+  const capacityMinutes = settings.dailyCapacityMinutes ?? DEFAULT_WORKLOAD_SETTINGS.dailyCapacityMinutes;
+  const fallbackMinutes = settings.unestimatedFallbackMinutes ?? DEFAULT_WORKLOAD_SETTINGS.unestimatedFallbackMinutes;
+
+  for (const task of relevantTasks.filter((item) => item.status !== 'Completed')) {
+    if (task.deadlineDate) {
+      const sameDeadline = deadlines.get(task.deadlineDate) ?? [];
+      sameDeadline.push(task);
+      deadlines.set(task.deadlineDate, sameDeadline);
+      if (task.plannedDate && task.plannedDate > task.deadlineDate) {
+        warnings.add(`"${task.title}" is planned after its deadline.`);
+      }
+      if (task.deadlineDate >= dateStr) {
+        const preparationStart = task.startDate && task.startDate > dateStr ? task.startDate : dateStr;
+        const availableWorkDays = Array.from({ length: Math.min(366, daysBetween(preparationStart, task.deadlineDate) + 1) }, (_, index) =>
+          addDaysToDateString(preparationStart, index)
+        ).filter((date) => {
+          const [year, month, day] = date.split('-').map(Number);
+          return workingDays.includes(new Date(year, month - 1, day).getDay());
+        }).length;
+        const estimatedMinutes = task.estimatedDurationMinutes ?? fallbackMinutes;
+        if (availableWorkDays === 0 || estimatedMinutes > availableWorkDays * capacityMinutes) {
+          warnings.add(`"${task.title}" may not have enough preparation time before ${task.deadlineDate}.`);
+        }
+      }
+    }
+
+    for (const dependencyId of task.dependsOnTaskIds ?? []) {
+      const dependency = taskMap.get(dependencyId);
+      if (!dependency) {
+        warnings.add(`"${task.title}" has a missing prerequisite.`);
+      } else if (
+        task.deadlineDate &&
+        dependency.deadlineDate &&
+        dependency.deadlineDate > task.deadlineDate &&
+        dependency.status !== 'Completed'
+      ) {
+        warnings.add(`"${task.title}" is due before its prerequisite "${dependency.title}".`);
+      }
+    }
+  }
+
+  for (const [deadline, dueTasks] of deadlines) {
+    if (dueTasks.length > 1) {
+      warnings.add(`${dueTasks.length} active tasks share the ${deadline} deadline.`);
+    }
+  }
+  return Array.from(warnings);
+}
+
+function daysBetween(start: string, end: string): number {
+  const [startYear, startMonth, startDay] = start.split('-').map(Number);
+  const [endYear, endMonth, endDay] = end.split('-').map(Number);
+  return Math.round((Date.UTC(endYear, endMonth - 1, endDay) - Date.UTC(startYear, startMonth - 1, startDay)) / 86_400_000);
+}
+
 /**
  * Evaluates workload for a specific date based primarily on estimated task duration vs. configured daily capacity,
  * while surfacing priority and deadline pressure advisories.
@@ -144,6 +209,9 @@ export function evaluateDayWorkload(
     advisories.push(
       `${unestimatedCount} task${unestimatedCount === 1 ? '' : 's'} using ${settings.unestimatedFallbackMinutes}m default estimate`
     );
+  }
+  for (const warning of getTaskPlanningWarnings(activeTasks, tasks, settings, dateStr)) {
+    advisories.push(warning);
   }
 
   return {
