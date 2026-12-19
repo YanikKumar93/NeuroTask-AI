@@ -129,7 +129,7 @@ export const AIScheduleGenerator: React.FC = () => {
       <div className="mt-5 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(260px,0.8fr)]">
         <div className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-3">
-            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-[#D1D5DB]">
               Plan range
               <select
                 value={period}
@@ -137,13 +137,13 @@ export const AIScheduleGenerator: React.FC = () => {
                   setPeriod(event.target.value as 'day' | 'week');
                   setPreview(null);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
               >
                 <option value="day">Daily plan</option>
                 <option value="week">Weekly plan</option>
               </select>
             </label>
-            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-[#D1D5DB]">
               Start date
               <input
                 type="date"
@@ -152,10 +152,10 @@ export const AIScheduleGenerator: React.FC = () => {
                   setStartDate(event.target.value);
                   setPreview(null);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
               />
             </label>
-            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="space-y-1.5 text-xs font-medium text-slate-600 dark:text-[#D1D5DB]">
               Available hours/day
               <input
                 type="number"
@@ -167,12 +167,12 @@ export const AIScheduleGenerator: React.FC = () => {
                   setAvailableHours(Number(event.target.value));
                   setPreview(null);
                 }}
-                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm placeholder:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-400"
               />
             </label>
           </div>
 
-          <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-[#D1D5DB]">
             <input
               type="checkbox"
               checked={rebalanceExisting}
@@ -187,7 +187,7 @@ export const AIScheduleGenerator: React.FC = () => {
 
           <div>
             <div className="mb-2 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200">Tasks to schedule</h3>
+              <h3 className="text-xs font-semibold text-slate-700 dark:text-white">Tasks to schedule</h3>
               <button
                 type="button"
                 onClick={() => setSelectedTaskIds(activeTasks.map((task) => task.id))}
@@ -198,7 +198,7 @@ export const AIScheduleGenerator: React.FC = () => {
             </div>
             <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 dark:border-slate-700">
               {activeTasks.length === 0 ? (
-                <p className="px-2 py-4 text-center text-xs text-slate-400">No unfinished tasks to schedule.</p>
+                <p className="px-2 py-4 text-center text-xs text-slate-400 dark:text-[#D1D5DB]">No unfinished tasks to schedule.</p>
               ) : activeTasks.map((task) => (
                 <label key={task.id} className="flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/60">
                   <input
@@ -207,7 +207,7 @@ export const AIScheduleGenerator: React.FC = () => {
                     onChange={() => toggleTask(task.id)}
                     className="rounded border-slate-300 text-indigo-600"
                   />
-                  <span className="min-w-0 flex-1 truncate text-xs text-slate-700 dark:text-slate-200">{task.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs text-slate-700 dark:text-[#D1D5DB]">{task.title}</span>
                   <PriorityBadge priority={task.priority} />
                 </label>
               ))}
@@ -227,11 +227,11 @@ export const AIScheduleGenerator: React.FC = () => {
 
         <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 dark:border-slate-700 dark:bg-slate-900/50">
           <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-xs font-semibold text-slate-800 dark:text-slate-100">Schedule preview</h3>
+            <h3 className="text-xs font-semibold text-slate-800 dark:text-white">Schedule preview</h3>
             {preview && <span className="text-[10px] text-slate-500">{preview.blocks.length} blocks</span>}
           </div>
           {!preview ? (
-            <p className="py-8 text-center text-xs leading-relaxed text-slate-400">
+            <p className="py-8 text-center text-xs leading-relaxed text-slate-400 dark:text-[#D1D5DB]">
               Select tasks and generate a plan. Nothing changes in your calendar until you apply it.
             </p>
           ) : (
@@ -248,7 +248,7 @@ export const AIScheduleGenerator: React.FC = () => {
                       </span>
                       <span className="text-[10px] text-slate-400">{formatRelativeDate(block.date)}</span>
                     </div>
-                    <button type="button" onClick={() => openTaskDetail(task.id)} className="mt-1 block max-w-full truncate text-left text-xs font-semibold text-slate-800 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-cyan-300">
+                    <button type="button" onClick={() => openTaskDetail(task.id)} className="mt-1 block max-w-full truncate text-left text-xs font-semibold text-slate-800 hover:text-indigo-600 dark:text-white dark:hover:text-cyan-300">
                       {task.title}
                     </button>
                     <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">

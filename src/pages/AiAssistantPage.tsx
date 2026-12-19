@@ -567,7 +567,7 @@ export const AiAssistantPage: React.FC = () => {
               key={prompt}
               type="button"
               onClick={() => void handleSend(prompt)}
-              className="px-3 py-1.5 rounded-full text-xs font-medium border border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-violet-200 hover:border-cyan-400/50 hover:bg-violet-500/20 transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-full text-xs font-medium border border-violet-500/25 bg-violet-500/10 text-violet-700 dark:text-[#D1D5DB] hover:border-cyan-400/50 hover:bg-violet-500/20 dark:hover:text-white transition-colors cursor-pointer"
             >
               {prompt}
             </button>
