@@ -95,14 +95,14 @@ export const CategoryBadge: React.FC<{
 }> = ({ category, onClick }) => {
   if (!category) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/5 dark:text-[#94A3B8] dark:border-violet-500/15">
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/5 dark:text-[#A7B0AC] dark:border-violet-500/15">
         General
       </span>
     );
   }
 
   const baseClass =
-    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-slate-200 text-slate-700 dark:bg-white/5 dark:border-violet-500/20 dark:text-[#F8FAFC]';
+    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-slate-200 text-slate-700 dark:bg-white/5 dark:border-violet-500/20 dark:text-[#F1F5F2]';
 
   if (onClick) {
     return (

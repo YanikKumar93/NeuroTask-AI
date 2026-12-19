@@ -71,10 +71,10 @@ const ChartCard: React.FC<{
   );
 
   return (
-    <section className="rounded-xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-4 space-y-3">
+    <section className="rounded-xl bg-white dark:bg-[#1A2823] border border-slate-200 dark:border-violet-500/15 p-4 space-y-3">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">{title}</h3>
-        {subtitle && <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">{subtitle}</p>}
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F1F5F2]">{title}</h3>
+        {subtitle && <p className="text-xs text-slate-500 dark:text-[#A7B0AC] mt-0.5">{subtitle}</p>}
       </div>
       {!hasData ? (
         <div className="h-44 flex items-center justify-center text-xs text-slate-400">{emptyMessage}</div>
@@ -82,10 +82,10 @@ const ChartCard: React.FC<{
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartRows} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(139, 92, 246, 0.12)" vertical={false} />
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(16, 185, 129, 0.12)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fill: '#94A3B8', fontSize: 10 }}
+                tick={{ fill: '#A7B0AC', fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
                 interval="preserveStartEnd"
@@ -93,16 +93,16 @@ const ChartCard: React.FC<{
               <YAxis
                 domain={percentage ? [0, 100] : [0, 'auto']}
                 tickFormatter={(val) => (percentage ? `${val}%` : String(val))}
-                tick={{ fill: '#94A3B8', fontSize: 10 }}
+                tick={{ fill: '#A7B0AC', fontSize: 10 }}
                 axisLine={false}
                 tickLine={false}
               />
               <Tooltip
                 contentStyle={{
-                  backgroundColor: '#101321',
-                  borderColor: 'rgba(139, 92, 246, 0.35)',
+                  backgroundColor: '#121C19',
+                  borderColor: 'rgba(16, 185, 129, 0.35)',
                   borderRadius: '10px',
-                  color: '#F8FAFC',
+                  color: '#F1F5F2',
                   fontSize: '12px',
                 }}
               />
@@ -123,7 +123,7 @@ const ChartCard: React.FC<{
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {series.map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+          <span key={item.label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-[#A7B0AC]">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
             {item.label}
           </span>

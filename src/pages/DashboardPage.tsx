@@ -1,41 +1,32 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
-import {
-  Activity,
   ArrowRight,
   Bot,
   CalendarClock,
   CheckCircle2,
-  Circle,
-  Clock,
   Cpu,
   Layers,
   ListTodo,
   Loader2,
   Sparkles,
-  TrendingUp,
   Zap,
 } from 'lucide-react';
+import {
+  AIPlannerCard,
+  DeadlineCard,
+  ProductivityChart,
+  StatCard,
+  TaskCard,
+} from '../components/dashboard/DashboardWidgets';
 import { DEFAULT_TASK_FILTERS, useApp } from '../state/AppContext';
 import {
   formatDuration,
-  formatRelativeDate,
-  formatTimeDisplay,
   getTodayDateString,
   isTaskOverdue,
 } from '../utils/date';
 import { classifyTaskDeadline } from '../utils/deadlineRadar';
 import { getUpcomingTasks, isImportantTask, PRIORITY_WEIGHT } from '../utils/metrics';
-import { CategoryBadge, PriorityBadge, UrgencyBadge } from '../components/common/Badges';
 import { getAnalyticsRange, getProductivityAnalytics } from '../utils/analytics';
 import { evaluateDayWorkload, getTasksForDate } from '../utils/workload';
 
@@ -256,7 +247,7 @@ export const DashboardPage: React.FC = () => {
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight nt-gradient-text">
               Your productivity, intelligently managed.
             </h2>
-            <p className="text-sm text-[#94A3B8]">
+            <p className="text-sm text-[#A7B0AC]">
               Let AI organize your workflow and help you stay ahead.
             </p>
           </div>
@@ -284,7 +275,7 @@ export const DashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setActivePage('assistant')}
-              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-violet-500/30 bg-[#151827]/80 text-sm font-medium text-[#F8FAFC] hover:border-cyan-400/50 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-violet-500/30 bg-[#1A2823]/80 text-sm font-medium text-[#F1F5F2] hover:border-cyan-400/50 transition-colors cursor-pointer"
             >
               <Bot className="w-4 h-4 text-cyan-400" />
               <span>Ask AI Assistant</span>
@@ -318,55 +309,25 @@ export const DashboardPage: React.FC = () => {
 
       {/* B. Productivity Overview Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {overviewCards.map((card, index) => {
-          const Icon = card.icon;
-          return (
-            <motion.button
-              key={card.label}
-              type="button"
-              onClick={card.onClick}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.28, delay: index * 0.05 }}
-              whileHover={{ y: -3 }}
-              className={`text-left rounded-2xl bg-gradient-to-br ${card.accent} bg-white dark:bg-[#151827] border p-5 cursor-pointer transition-shadow hover:shadow-[0_12px_30px_rgba(139,92,246,0.16)]`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
-                  {card.label}
-                </span>
-                <span className={`p-2 rounded-xl ${card.iconTone}`}>
-                  <Icon className="w-4 h-4" />
-                </span>
-              </div>
-              <div className="mt-3 flex items-baseline justify-between gap-2">
-                <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC]">
-                  {card.value}
-                </span>
-                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
-                  <TrendingUp className="w-3 h-3" />
-                  {card.trend}
-                </span>
-              </div>
-            </motion.button>
-          );
-        })}
+        {overviewCards.map((card, index) => (
+          <StatCard key={card.label} {...card} index={index} />
+        ))}
       </section>
 
       {/* C. Today's Workflow + D. AI Planner Card */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
         {/* C. Today's Workflow Timeline */}
-        <section className="xl:col-span-7 rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 flex flex-col">
+        <section className="xl:col-span-7 rounded-2xl bg-white dark:bg-[#1A2823] border border-slate-200 dark:border-violet-500/15 flex flex-col">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-violet-500/15 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="p-2 rounded-xl bg-violet-500/15 text-violet-400">
                 <CalendarClock className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F1F5F2]">
                   Today&apos;s Workflow
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                <p className="text-xs text-slate-500 dark:text-[#A7B0AC]">
                   Prioritized execution timeline · {formatDuration(todayWorkload.activeEstimatedMinutes)} remaining
                 </p>
               </div>
@@ -384,10 +345,10 @@ export const DashboardPage: React.FC = () => {
           <div className="p-5 flex-1">
             {workflowTasks.length === 0 ? (
               <div className="py-12 text-center space-y-2">
-                <p className="text-sm font-medium text-slate-700 dark:text-[#F8FAFC]">
+                <p className="text-sm font-medium text-slate-700 dark:text-[#F1F5F2]">
                   Your timeline is open.
                 </p>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                <p className="text-xs text-slate-500 dark:text-[#A7B0AC]">
                   Click &ldquo;Generate My Plan&rdquo; above to let NeuroTask AI populate today&apos;s workflow.
                 </p>
               </div>
@@ -395,73 +356,15 @@ export const DashboardPage: React.FC = () => {
               <div className="relative space-y-3 before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[1.5px] before:bg-gradient-to-b before:from-violet-500/50 before:via-indigo-500/30 before:to-cyan-400/20">
                 {workflowTasks.map((task) => {
                   const category = task.categoryId ? categoryMap.get(task.categoryId) : undefined;
-                  const completed = task.status === 'Completed';
-                  const overdue = isTaskOverdue(task);
 
                   return (
-                    <motion.div
+                    <TaskCard
                       key={task.id}
-                      layout
-                      whileHover={{ x: 3 }}
-                      transition={{ duration: 0.15 }}
-                      className={`relative pl-10 pr-3.5 py-3 rounded-xl border transition-colors ${
-                        completed
-                          ? 'bg-slate-50/60 border-slate-200/70 dark:bg-white/[0.02] dark:border-violet-500/10 opacity-65'
-                          : 'bg-white border-slate-200 dark:bg-[#101321]/80 dark:border-violet-500/15 hover:border-violet-400/40'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => void toggleTaskCompletion(task.id)}
-                        aria-label={completed ? `Reopen ${task.title}` : `Complete ${task.title}`}
-                        className="absolute left-1.5 top-3.5 w-7 h-7 rounded-full bg-[#151827] flex items-center justify-center cursor-pointer transition-transform active:scale-90"
-                      >
-                        {completed ? (
-                          <CheckCircle2 className="w-5 h-5 text-cyan-400" />
-                        ) : (
-                          <Circle className="w-5 h-5 text-violet-400/70 hover:text-cyan-400" />
-                        )}
-                      </button>
-
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="min-w-0 space-y-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openTaskDetail(task.id)}
-                            className={`text-left text-sm font-medium hover:text-cyan-400 cursor-pointer ${
-                              completed
-                                ? 'line-through text-slate-400'
-                                : 'text-slate-900 dark:text-[#F8FAFC]'
-                            }`}
-                          >
-                            {task.title}
-                          </button>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <CategoryBadge category={category} />
-                            <PriorityBadge priority={task.priority} />
-                            {task.estimatedDurationMinutes && (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                                <Clock className="w-3 h-3 text-cyan-400" />
-                                {formatDuration(task.estimatedDurationMinutes)}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-
-                        {task.deadlineDate && (
-                          <span
-                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${
-                              overdue
-                                ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                                : 'bg-violet-500/10 text-slate-600 dark:text-[#94A3B8] border border-violet-500/15'
-                            }`}
-                          >
-                            {formatRelativeDate(task.deadlineDate)}
-                            {task.deadlineTime && ` · ${formatTimeDisplay(task.deadlineTime)}`}
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
+                      task={task}
+                      category={category}
+                      onToggleCompletion={() => void toggleTaskCompletion(task.id)}
+                      onOpen={() => openTaskDetail(task.id)}
+                    />
                   );
                 })}
               </div>
@@ -472,78 +375,25 @@ export const DashboardPage: React.FC = () => {
         {/* D. AI Planner Card + F. Upcoming Deadlines */}
         <div className="xl:col-span-5 flex flex-col gap-5">
           {/* D. AI Workflow Planner Card */}
-          <section className="nt-neural-surface rounded-2xl p-6 space-y-4">
-            <div className="nt-neural-mesh absolute inset-0 opacity-45 pointer-events-none" />
-            <div className="relative z-10 space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_24px_rgba(139,92,246,0.35)]">
-                  <div className="w-full h-full rounded-[10px] bg-[#101321] flex items-center justify-center">
-                    <Sparkles className="w-5 h-5 text-cyan-300 animate-pulse" />
-                  </div>
-                </div>
-                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
-                  {todayWorkload.utilizationPercentage}% Capacity Used
-                </span>
-              </div>
-
-              <div>
-                <h3 className="text-lg font-bold text-[#F8FAFC]">AI Workflow Planner</h3>
-                <p className="mt-1 text-xs text-[#94A3B8] leading-relaxed">
-                  Let NeuroTask optimize your schedule. Automatically balances priorities, deadlines,
-                  and estimated effort around your {formatDuration(todayWorkload.capacityMinutes)} daily capacity.
-                </p>
-              </div>
-
-              <div className="h-2 rounded-full bg-[#0B0D17]/80 overflow-hidden border border-violet-500/20">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${Math.min(100, todayWorkload.utilizationPercentage)}%` }}
-                  transition={{ duration: 0.7, ease: 'easeOut' }}
-                  className="h-full rounded-full bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400"
-                />
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => void runAiPlanOptimization('optimize')}
-                  disabled={optimizingSchedule}
-                  className="nt-btn-glow inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-70"
-                >
-                  {optimizingSchedule ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      <span>Optimizing...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Zap className="w-3.5 h-3.5" />
-                      <span>Optimize Schedule</span>
-                    </>
-                  )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedPlannerDate(todayStr);
-                    setActivePage('planner');
-                  }}
-                  className="px-3.5 py-2.5 rounded-xl border border-violet-500/30 bg-[#101321]/70 text-xs font-medium text-[#F8FAFC] hover:border-cyan-400/50 cursor-pointer"
-                >
-                  Open Planner →
-                </button>
-              </div>
-            </div>
-          </section>
+            <AIPlannerCard
+              utilizationPercentage={todayWorkload.utilizationPercentage}
+              capacityMinutes={todayWorkload.capacityMinutes}
+              optimizing={optimizingSchedule}
+              onOptimize={() => void runAiPlanOptimization('optimize')}
+              onOpenPlanner={() => {
+                setSelectedPlannerDate(todayStr);
+                setActivePage('planner');
+              }}
+            />
 
           {/* F. Upcoming Deadlines */}
-          <section className="rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-5 flex-1 flex flex-col">
+          <section className="rounded-2xl bg-white dark:bg-[#1A2823] border border-slate-200 dark:border-violet-500/15 p-5 flex-1 flex flex-col">
             <div className="flex items-center justify-between mb-3.5">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F1F5F2]">
                   Upcoming Deadlines
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                <p className="text-xs text-slate-500 dark:text-[#A7B0AC]">
                   Next due items with urgency radar
                 </p>
               </div>
@@ -557,7 +407,7 @@ export const DashboardPage: React.FC = () => {
             </div>
 
             {upcomingDeadlines.length === 0 ? (
-              <p className="py-8 text-center text-xs text-[#94A3B8]">
+              <p className="py-8 text-center text-xs text-[#A7B0AC]">
                 No upcoming deadlines scheduled.
               </p>
             ) : (
@@ -566,23 +416,12 @@ export const DashboardPage: React.FC = () => {
                   const radar =
                     radarMap.get(task.id) ?? classifyTaskDeadline(task, settings.radarRules);
                   return (
-                    <button
+                    <DeadlineCard
                       key={task.id}
-                      type="button"
-                      onClick={() => openTaskDetail(task.id)}
-                      className="w-full py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left hover:opacity-90 cursor-pointer"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold text-slate-900 dark:text-[#F8FAFC] truncate">
-                          {task.title}
-                        </div>
-                        <div className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
-                          Due {formatRelativeDate(task.deadlineDate)}
-                          {task.deadlineTime && ` · ${formatTimeDisplay(task.deadlineTime)}`}
-                        </div>
-                      </div>
-                      <UrgencyBadge classification={radar.classification} />
-                    </button>
+                      task={task}
+                      classification={radar.classification}
+                      onOpen={() => openTaskDetail(task.id)}
+                    />
                   );
                 })}
               </div>
@@ -592,98 +431,10 @@ export const DashboardPage: React.FC = () => {
       </div>
 
       {/* E. Weekly Productivity Analytics (Recharts) */}
-      <section className="rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-5 sm:p-6 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-400">
-              <Activity className="w-4 h-4" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
-                Weekly Productivity Analytics
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
-                Daily task completion versus planned workload over the last 7 days
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-4 text-xs">
-            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#94A3B8]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#8B5CF6]" />
-              Completed
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#94A3B8]">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#22D3EE]" />
-              Planned
-            </span>
-            <button
-              type="button"
-              onClick={() => setActivePage('analytics')}
-              className="font-medium text-violet-500 dark:text-cyan-400 hover:underline cursor-pointer"
-            >
-              Full Analytics →
-            </button>
-          </div>
-        </div>
-
-        <div className="h-64 w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={weeklyChartData} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
-              <defs>
-                <linearGradient id="ntCompletedFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.45} />
-                  <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
-                </linearGradient>
-                <linearGradient id="ntPlannedFill" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.32} />
-                  <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="rgba(139, 92, 246, 0.12)" vertical={false} />
-              <XAxis
-                dataKey="day"
-                tick={{ fill: '#94A3B8', fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                allowDecimals={false}
-                tick={{ fill: '#94A3B8', fontSize: 11 }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: '#101321',
-                  borderColor: 'rgba(139, 92, 246, 0.35)',
-                  borderRadius: '12px',
-                  color: '#F8FAFC',
-                  fontSize: '12px',
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="planned"
-                name="Planned Tasks"
-                stroke="#22D3EE"
-                strokeWidth={2}
-                fillOpacity={1}
-                fill="url(#ntPlannedFill)"
-              />
-              <Area
-                type="monotone"
-                dataKey="completed"
-                name="Completed Tasks"
-                stroke="#8B5CF6"
-                strokeWidth={2.5}
-                fillOpacity={1}
-                fill="url(#ntCompletedFill)"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
+      <ProductivityChart
+        data={weeklyChartData}
+        onOpenAnalytics={() => setActivePage('analytics')}
+      />
     </div>
   );
 };

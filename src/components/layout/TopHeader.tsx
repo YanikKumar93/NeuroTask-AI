@@ -116,14 +116,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
                 Offline
               </span>
             )}
-            <h1 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-[#F8FAFC] truncate">
+            <h1 className="text-base sm:text-lg font-semibold tracking-tight text-slate-900 dark:text-[#F1F5F2] truncate">
               {activePage === 'dashboard' ? 'Good morning, Alex' : meta.title}
             </h1>
             <span className="hidden xl:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-violet-500/10 text-violet-600 dark:text-cyan-300 border border-violet-500/20">
               {todayLabel}
             </span>
           </div>
-          <p className="hidden sm:block text-xs text-slate-500 dark:text-[#94A3B8] truncate">
+          <p className="hidden sm:block text-xs text-slate-500 dark:text-[#A7B0AC] truncate">
             {activePage === 'dashboard'
               ? `Good morning, Alex · ${todayLabel}`
               : meta.subtitle}
@@ -140,14 +140,14 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
             onChange={(e) => handleQuickSearch(e.target.value)}
             placeholder="Search tasks, AI plans, tags..."
             aria-label="Quick search tasks"
-            className="w-full pl-9 pr-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/80 dark:bg-[#151827] text-slate-900 dark:text-[#F8FAFC] placeholder:text-slate-400 dark:placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500"
+            className="w-full pl-9 pr-3 py-1.5 text-sm rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/80 dark:bg-[#1A2823] text-slate-900 dark:text-[#F1F5F2] placeholder:text-slate-400 dark:placeholder:text-[#A7B0AC] focus:outline-none focus:ring-2 focus:ring-violet-500/40 focus:border-violet-500"
           />
         </div>
 
         <button
           type="button"
           onClick={openCategoryModal}
-          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/70 dark:bg-[#151827] text-slate-700 dark:text-[#F8FAFC] hover:border-violet-500/40 cursor-pointer"
+          className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/70 dark:bg-[#1A2823] text-slate-700 dark:text-[#F1F5F2] hover:border-violet-500/40 cursor-pointer"
           title="Manage Categories"
         >
           <Tag className="w-3.5 h-3.5 text-violet-400" />
@@ -159,7 +159,7 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
         <button
           type="button"
           onClick={() => updateSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' })}
-          className="p-2 rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/70 dark:bg-[#151827] text-slate-600 dark:text-[#94A3B8] hover:text-white hover:border-violet-500/40 cursor-pointer"
+          className="p-2 rounded-xl border border-slate-200 dark:border-violet-500/20 bg-white/70 dark:bg-[#1A2823] text-slate-600 dark:text-[#A7B0AC] hover:text-white hover:border-violet-500/40 cursor-pointer"
           title={settings.theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           aria-label="Toggle color theme"
         >
@@ -181,9 +181,9 @@ export const TopHeader: React.FC<TopHeaderProps> = ({ onOpenMobileNav }) => {
           onClick={() => setActivePage('settings')}
           title="Alex · Workspace Settings"
           aria-label="Alex profile"
-          className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 p-[2px] cursor-pointer shrink-0 shadow-[0_0_16px_rgba(139,92,246,0.3)]"
+          className="w-9 h-9 rounded-full bg-gradient-to-br from-violet-500 via-indigo-500 to-cyan-400 p-[2px] cursor-pointer shrink-0 shadow-[0_0_16px_rgba(16,185,129,0.3)]"
         >
-          <span className="w-full h-full rounded-full bg-[#101321] text-[#F8FAFC] text-xs font-bold flex items-center justify-center">
+          <span className="w-full h-full rounded-full bg-[#121C19] text-[#F1F5F2] text-xs font-bold flex items-center justify-center">
             AL
           </span>
         </button>

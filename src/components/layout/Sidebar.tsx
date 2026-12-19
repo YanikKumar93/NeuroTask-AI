@@ -36,9 +36,9 @@ const NeuralBrandIcon: React.FC = () => (
   <svg viewBox="0 0 36 36" fill="none" className="w-6 h-6" aria-hidden="true">
     <defs>
       <linearGradient id="nt-logo-grad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#8B5CF6" />
-        <stop offset="55%" stopColor="#6366F1" />
-        <stop offset="100%" stopColor="#22D3EE" />
+        <stop offset="0%" stopColor="#10B981" />
+        <stop offset="55%" stopColor="#2DD4BF" />
+        <stop offset="100%" stopColor="#2DD4BF" />
       </linearGradient>
     </defs>
     <path
@@ -48,10 +48,10 @@ const NeuralBrandIcon: React.FC = () => (
       strokeLinecap="round"
       strokeLinejoin="round"
     />
-    <circle cx="18" cy="9" r="2.6" fill="#22D3EE" />
-    <circle cx="10" cy="25" r="2.6" fill="#8B5CF6" />
-    <circle cx="26" cy="25" r="2.6" fill="#6366F1" />
-    <circle cx="18" cy="18.5" r="2.3" fill="#F8FAFC" />
+    <circle cx="18" cy="9" r="2.6" fill="#2DD4BF" />
+    <circle cx="10" cy="25" r="2.6" fill="#10B981" />
+    <circle cx="26" cy="25" r="2.6" fill="#2DD4BF" />
+    <circle cx="18" cy="18.5" r="2.3" fill="#F1F5F2" />
   </svg>
 );
 
@@ -126,7 +126,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer ${
           isActive
             ? 'nt-nav-active'
-            : 'text-slate-600 hover:bg-violet-500/10 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
+            : 'text-slate-600 hover:bg-violet-500/10 hover:text-slate-900 dark:text-[#A7B0AC] dark:hover:text-[#F1F5F2]'
         } ${collapsed ? 'justify-center px-2' : ''}`}
       >
         {isActive && (
@@ -154,7 +154,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
                 className={`px-1.5 py-0.5 text-[11px] font-semibold rounded-md ${
                   isActive
                     ? 'bg-violet-500/30 text-white border border-violet-400/30'
-                    : 'bg-slate-200/70 text-slate-700 dark:bg-white/5 dark:text-[#94A3B8]'
+                    : 'bg-slate-200/70 text-slate-700 dark:bg-white/5 dark:text-[#A7B0AC]'
                 }`}
               >
                 {item.badge}
@@ -175,18 +175,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-xl bg-[#151827] border border-violet-500/30 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.25)]">
+          <div className="w-9 h-9 rounded-xl bg-[#1A2823] border border-violet-500/30 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(16,185,129,0.25)]">
             <NeuralBrandIcon />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC] flex items-center gap-1.5 truncate">
+              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-[#F1F5F2] flex items-center gap-1.5 truncate">
                 <span>NeuroTask</span>
                 <span className="text-xs font-semibold px-1.5 py-0.2 rounded bg-gradient-to-r from-violet-500 to-cyan-400 text-slate-950">
                   AI
                 </span>
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">
+              <div className="text-[11px] text-slate-500 dark:text-[#A7B0AC] truncate">
                 Neural Workflow OS
               </div>
             </div>
@@ -228,9 +228,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         {renderItem({ id: 'settings', label: 'Settings', icon: Settings })}
 
         {!collapsed && (
-          <div className="px-3 py-1.5 rounded-lg bg-slate-100/80 dark:bg-[#151827] border border-violet-500/15 flex items-center justify-between text-[11px] text-slate-500 dark:text-[#94A3B8]">
+          <div className="px-3 py-1.5 rounded-lg bg-slate-100/80 dark:bg-[#1A2823] border border-violet-500/15 flex items-center justify-between text-[11px] text-slate-500 dark:text-[#A7B0AC]">
             <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22D3EE]" />
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#2DD4BF]" />
               Neural Sync
             </span>
             <span className="font-medium uppercase text-[10px]">
@@ -242,7 +242,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         <button
           type="button"
           onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
-          className={`hidden lg:flex w-full items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-[#94A3B8] hover:bg-violet-500/10 hover:text-slate-900 dark:hover:text-white cursor-pointer ${
+          className={`hidden lg:flex w-full items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-[#A7B0AC] hover:bg-violet-500/10 hover:text-slate-900 dark:hover:text-white cursor-pointer ${
             collapsed ? 'justify-center px-2' : ''
           }`}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}

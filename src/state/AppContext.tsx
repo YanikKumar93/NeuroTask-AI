@@ -372,9 +372,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyTheme();
     root.dataset.accent = settings.accentColor;
     root.style.setProperty('--pcc-accent', {
-      indigo: '#8B5CF6',
-      blue: '#6366F1',
-      teal: '#22D3EE',
+      indigo: '#10B981',
+      blue: '#2DD4BF',
+      teal: '#2DD4BF',
       rose: '#F43F5E',
       amber: '#F59E0B',
     }[settings.accentColor]);

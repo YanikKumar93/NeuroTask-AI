@@ -26,6 +26,7 @@ import {
 import { computeDailyGoalsProgress, evaluateDayWorkload } from '../utils/workload';
 import { getWeekDates } from '../utils/calendar';
 import { CategoryBadge, PriorityBadge, WorkloadBadge } from '../components/common/Badges';
+import { AIScheduleGenerator } from '../components/ai/AIScheduleGenerator';
 
 const STATUSES: TaskStatus[] = ['Not Started', 'In Progress', 'Completed', 'On Hold'];
 
@@ -181,6 +182,7 @@ export const PlannerPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <AIScheduleGenerator />
       {settings.planner.preferredPlannerView === 'week' && (
         <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4">
           <h2 className="text-sm font-semibold">Week overview</h2>

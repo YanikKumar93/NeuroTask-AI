@@ -6,20 +6,145 @@
   :root {
     font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
     color-scheme: dark;
-    --nt-bg: #0B0D17;
-    --nt-sidebar: #101321;
-    --nt-card: #151827;
-    --nt-purple: #8B5CF6;
-    --nt-blue: #6366F1;
-    --nt-cyan: #22D3EE;
-    --nt-text: #F8FAFC;
-    --nt-muted: #94A3B8;
-    --nt-border: rgba(139, 92, 246, 0.15);
-    --pcc-accent: #8B5CF6;
+    --nt-bg: #0B1210;
+    --nt-sidebar: #121C19;
+    --nt-card: #1A2823;
+    --nt-elevated: #22332C;
+    --nt-emerald: #10B981;
+    --nt-teal: #2DD4BF;
+    --nt-hover: #34D399;
+    --nt-text: #F1F5F2;
+    --nt-muted: #A7B0AC;
+    --nt-border: rgba(16, 185, 129, 0.15);
+    --pcc-accent: #10B981;
+    --color-indigo-50: #ECFDF5;
+    --color-indigo-100: #D1FAE5;
+    --color-indigo-200: #A7F3D0;
+    --color-indigo-300: #6EE7B7;
+    --color-indigo-400: #34D399;
+    --color-indigo-500: #10B981;
+    --color-indigo-600: #059669;
+    --color-indigo-700: #047857;
+    --color-indigo-800: #065F46;
+    --color-indigo-900: #064E3B;
+    --color-indigo-950: #022C22;
+    --color-violet-50: #ECFDF5;
+    --color-violet-100: #D1FAE5;
+    --color-violet-200: #A7F3D0;
+    --color-violet-300: #6EE7B7;
+    --color-violet-400: #34D399;
+    --color-violet-500: #10B981;
+    --color-violet-600: #059669;
+    --color-violet-700: #047857;
+    --color-violet-800: #065F46;
+    --color-violet-900: #064E3B;
+    --color-violet-950: #022C22;
+    --color-cyan-50: #F0FDFA;
+    --color-cyan-100: #CCFBF1;
+    --color-cyan-200: #99F6E4;
+    --color-cyan-300: #5EEAD4;
+    --color-cyan-400: #2DD4BF;
+    --color-cyan-500: #14B8A6;
+    --color-cyan-600: #0D9488;
+    --color-cyan-700: #0F766E;
+    --color-cyan-800: #115E59;
+    --color-cyan-900: #134E4A;
+    --color-cyan-950: #042F2E;
+    --color-sky-50: #F0FDFA;
+    --color-sky-100: #CCFBF1;
+    --color-sky-200: #99F6E4;
+    --color-sky-300: #5EEAD4;
+    --color-sky-400: #2DD4BF;
+    --color-sky-500: #14B8A6;
+    --color-sky-600: #0D9488;
+    --color-sky-700: #0F766E;
+    --color-sky-800: #115E59;
+    --color-sky-900: #134E4A;
+    --color-sky-950: #042F2E;
+    --color-blue-50: #F0FDFA;
+    --color-blue-100: #CCFBF1;
+    --color-blue-200: #99F6E4;
+    --color-blue-300: #5EEAD4;
+    --color-blue-400: #2DD4BF;
+    --color-blue-500: #14B8A6;
+    --color-blue-600: #0D9488;
+    --color-blue-700: #0F766E;
+    --color-blue-800: #115E59;
+    --color-blue-900: #134E4A;
+    --color-blue-950: #042F2E;
   }
 
   html:not(.dark) {
     color-scheme: light;
+  }
+
+  html.dark {
+    --color-slate-50: #F1F5F2;
+    --color-slate-100: #E2E8E4;
+    --color-slate-200: #CBD5D1;
+    --color-slate-300: #B9C4BF;
+    --color-slate-400: #A7B0AC;
+    --color-slate-500: #87938D;
+    --color-slate-600: #64726C;
+    --color-slate-700: #44544D;
+    --color-slate-800: #22332C;
+    --color-slate-900: #1A2823;
+    --color-slate-950: #121C19;
+    --color-indigo-50: #ECFDF5;
+    --color-indigo-100: #D1FAE5;
+    --color-indigo-200: #A7F3D0;
+    --color-indigo-300: #6EE7B7;
+    --color-indigo-400: #34D399;
+    --color-indigo-500: #10B981;
+    --color-indigo-600: #059669;
+    --color-indigo-700: #047857;
+    --color-indigo-800: #065F46;
+    --color-indigo-900: #064E3B;
+    --color-indigo-950: #022C22;
+    --color-violet-50: #ECFDF5;
+    --color-violet-100: #D1FAE5;
+    --color-violet-200: #A7F3D0;
+    --color-violet-300: #6EE7B7;
+    --color-violet-400: #34D399;
+    --color-violet-500: #10B981;
+    --color-violet-600: #059669;
+    --color-violet-700: #047857;
+    --color-violet-800: #065F46;
+    --color-violet-900: #064E3B;
+    --color-violet-950: #022C22;
+    --color-cyan-50: #F0FDFA;
+    --color-cyan-100: #CCFBF1;
+    --color-cyan-200: #99F6E4;
+    --color-cyan-300: #5EEAD4;
+    --color-cyan-400: #2DD4BF;
+    --color-cyan-500: #14B8A6;
+    --color-cyan-600: #0D9488;
+    --color-cyan-700: #0F766E;
+    --color-cyan-800: #115E59;
+    --color-cyan-900: #134E4A;
+    --color-cyan-950: #042F2E;
+    --color-sky-50: #F0FDFA;
+    --color-sky-100: #CCFBF1;
+    --color-sky-200: #99F6E4;
+    --color-sky-300: #5EEAD4;
+    --color-sky-400: #2DD4BF;
+    --color-sky-500: #14B8A6;
+    --color-sky-600: #0D9488;
+    --color-sky-700: #0F766E;
+    --color-sky-800: #115E59;
+    --color-sky-900: #134E4A;
+    --color-sky-950: #042F2E;
+    --color-blue-50: #F0FDFA;
+    --color-blue-100: #CCFBF1;
+    --color-blue-200: #99F6E4;
+    --color-blue-300: #5EEAD4;
+    --color-blue-400: #2DD4BF;
+    --color-blue-500: #14B8A6;
+    --color-blue-600: #0D9488;
+    --color-blue-700: #0F766E;
+    --color-blue-800: #115E59;
+    --color-blue-900: #134E4A;
+    --color-blue-950: #042F2E;
   }
 
   body {
@@ -42,8 +167,8 @@
 
 html.dark .pcc-app-shell {
   background:
-    radial-gradient(ellipse 70% 45% at 80% -10%, rgba(139, 92, 246, 0.14), transparent 60%),
-    radial-gradient(ellipse 55% 40% at 12% 10%, rgba(34, 211, 238, 0.08), transparent 55%),
+    radial-gradient(ellipse 70% 45% at 80% -10%, rgba(16, 185, 129, 0.14), transparent 60%),
+    radial-gradient(ellipse 55% 40% at 12% 10%, rgba(45, 212, 191, 0.08), transparent 55%),
     var(--nt-bg);
 }
 
@@ -51,15 +176,15 @@ html.dark .pcc-app-shell {
   scroll-behavior: smooth;
 }
 
-/* NeuroTask AI Sidebar (#101321) */
+/* NeuroTask AI Sidebar (#121C19) */
 .pcc-sidebar {
   background: #ffffff;
-  border-color: rgba(139, 92, 246, 0.16);
+  border-color: rgba(16, 185, 129, 0.16);
 }
 
 html.dark .pcc-sidebar {
   background:
-    radial-gradient(ellipse at 20% 0%, rgba(139, 92, 246, 0.14), transparent 48%),
+    radial-gradient(ellipse at 20% 0%, rgba(16, 185, 129, 0.14), transparent 48%),
     var(--nt-sidebar);
   border-color: var(--nt-border);
   box-shadow: 10px 0 36px rgba(0, 0, 0, 0.35);
@@ -70,20 +195,20 @@ html.dark .pcc-sidebar {
   position: relative;
   z-index: 20;
   background: rgba(255, 255, 255, 0.85);
-  border-color: rgba(139, 92, 246, 0.14);
+  border-color: rgba(16, 185, 129, 0.14);
   backdrop-filter: blur(18px);
 }
 
 html.dark .pcc-header {
   background: rgba(11, 13, 23, 0.78);
   border-color: var(--nt-border);
-  box-shadow: 0 1px 0 rgba(139, 92, 246, 0.08);
+  box-shadow: 0 1px 0 rgba(16, 185, 129, 0.08);
 }
 
-/* NeuroTask AI Glassmorphism Cards (#151827) */
+/* NeuroTask AI Glassmorphism Cards (#1A2823) */
 html.dark .pcc-page-wrap [class*="bg-slate-900"],
 html.dark .nt-card {
-  background-color: rgba(21, 24, 39, 0.88);
+  background-color: rgba(26, 40, 35, 0.88);
   border-color: var(--nt-border);
   backdrop-filter: blur(14px);
 }
@@ -98,7 +223,7 @@ html.dark .pcc-page-wrap [class*="border-slate-800"] {
 }
 
 html.dark .pcc-page-wrap [class*="rounded-xl"][class*="bg-white"] {
-  background-color: rgba(21, 24, 39, 0.88);
+  background-color: rgba(26, 40, 35, 0.88);
   border-color: var(--nt-border);
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28);
   backdrop-filter: blur(14px);
@@ -106,8 +231,8 @@ html.dark .pcc-page-wrap [class*="rounded-xl"][class*="bg-white"] {
 
 html.dark .pcc-page-wrap [class*="rounded-xl"][class*="bg-white"]:hover,
 html.dark .nt-glass-card:hover {
-  border-color: rgba(139, 92, 246, 0.36);
-  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.4), 0 0 24px rgba(139, 92, 246, 0.1);
+  border-color: rgba(52, 211, 153, 0.36);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.4), 0 0 24px rgba(16, 185, 129, 0.1);
 }
 
 /* Semantic Indigo/Purple mapping for NeuroTask AI */
@@ -116,7 +241,7 @@ html[data-accent] [class~="bg-indigo-600"] {
 }
 
 html[data-accent] [class~="hover:bg-indigo-700"]:hover {
-  background-color: color-mix(in srgb, var(--pcc-accent) 84%, #0B0D17);
+  background-color: color-mix(in srgb, var(--pcc-accent) 84%, #0B1210);
 }
 
 html[data-accent] [class~="text-indigo-600"] {
@@ -129,15 +254,15 @@ html[data-accent] [class~="dark:text-indigo-400"] {
 
 /* Glowing purple gradient buttons & neural cards */
 .nt-btn-glow {
-  background: linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%);
-  color: #F8FAFC;
-  box-shadow: 0 6px 24px rgba(139, 92, 246, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  background: linear-gradient(135deg, #10B981 0%, #2DD4BF 100%);
+  color: #F1F5F2;
+  box-shadow: 0 6px 24px rgba(16, 185, 129, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition: transform 180ms ease, box-shadow 200ms ease, filter 180ms ease;
 }
 
 .nt-btn-glow:hover {
   filter: brightness(1.08);
-  box-shadow: 0 10px 30px rgba(139, 92, 246, 0.5), 0 0 16px rgba(34, 211, 238, 0.2);
+  box-shadow: 0 10px 30px rgba(16, 185, 129, 0.34), 0 0 16px rgba(45, 212, 191, 0.2);
 }
 
 .nt-btn-glow:active {
@@ -145,40 +270,40 @@ html[data-accent] [class~="dark:text-indigo-400"] {
 }
 
 .nt-nav-active {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.22) 0%, rgba(99, 102, 241, 0.08) 100%);
-  color: #F8FAFC;
-  box-shadow: inset 3px 0 0 #8B5CF6, 0 0 22px rgba(139, 92, 246, 0.18);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.22) 0%, rgba(45, 212, 191, 0.08) 100%);
+  color: #F1F5F2;
+  box-shadow: inset 3px 0 0 #10B981, 0 0 22px rgba(16, 185, 129, 0.14);
 }
 
 html:not(.dark) .nt-nav-active {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.14) 0%, rgba(99, 102, 241, 0.06) 100%);
-  color: #5b21b6;
-  box-shadow: inset 3px 0 0 #8B5CF6;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.14) 0%, rgba(45, 212, 191, 0.06) 100%);
+  color: #047857;
+  box-shadow: inset 3px 0 0 #10B981;
 }
 
 .nt-neural-surface {
   position: relative;
   overflow: hidden;
   background:
-    radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.16), transparent 46%),
-    radial-gradient(circle at 12% 85%, rgba(139, 92, 246, 0.22), transparent 52%),
-    linear-gradient(135deg, #171a2d 0%, #121526 55%, #151827 100%);
-  border: 1px solid rgba(139, 92, 246, 0.28);
+    radial-gradient(circle at 85% 15%, rgba(45, 212, 191, 0.13), transparent 46%),
+    radial-gradient(circle at 12% 85%, rgba(16, 185, 129, 0.2), transparent 52%),
+    linear-gradient(135deg, #22332C 0%, #15231E 55%, #1A2823 100%);
+  border: 1px solid rgba(16, 185, 129, 0.28);
   box-shadow: 0 18px 44px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 html:not(.dark) .nt-neural-surface {
   background:
-    radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.14), transparent 46%),
-    radial-gradient(circle at 12% 85%, rgba(139, 92, 246, 0.16), transparent 52%),
-    linear-gradient(135deg, #151827 0%, #101321 100%);
-  color: #F8FAFC;
+    radial-gradient(circle at 85% 15%, rgba(45, 212, 191, 0.14), transparent 46%),
+    radial-gradient(circle at 12% 85%, rgba(16, 185, 129, 0.16), transparent 52%),
+    linear-gradient(135deg, #1A2823 0%, #121C19 100%);
+  color: #F1F5F2;
 }
 
 .nt-neural-mesh {
   background-image:
-    radial-gradient(rgba(139, 92, 246, 0.24) 1px, transparent 1px),
-    radial-gradient(rgba(34, 211, 238, 0.18) 1px, transparent 1px);
+    radial-gradient(rgba(16, 185, 129, 0.2) 1px, transparent 1px),
+    radial-gradient(rgba(45, 212, 191, 0.16) 1px, transparent 1px);
   background-size: 28px 28px;
   background-position: 0 0, 14px 14px;
   animation: nt-mesh-drift 18s linear infinite;
@@ -191,14 +316,14 @@ html:not(.dark) .nt-neural-surface {
 }
 
 .nt-gradient-text {
-  background: linear-gradient(90deg, #F8FAFC 0%, #C4B5FD 55%, #22D3EE 100%);
+  background: linear-gradient(90deg, #F1F5F2 0%, #A7F3D0 55%, #2DD4BF 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 html:not(.dark) .nt-gradient-text {
-  background: linear-gradient(90deg, #0f172a 0%, #6d28d9 60%, #0284c7 100%);
+  background: linear-gradient(90deg, #0B1210 0%, #059669 60%, #0D9488 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -209,7 +334,7 @@ a:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 2px solid #8B5CF6;
+  outline: 2px solid #10B981;
   outline-offset: 2px;
 }
 
@@ -240,28 +365,28 @@ textarea:focus-visible {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(139, 92, 246, 0.28);
+  background: rgba(16, 185, 129, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(139, 92, 246, 0.5);
+  background: rgba(52, 211, 153, 0.5);
 }
 
 /* Fliqlo-inspired split-flap watch face */
 .fliqlo-stage {
-  background: radial-gradient(circle at 50% 15%, #161824 0%, #090b12 72%, #05060b 100%);
-  border: 1px solid rgba(139, 92, 246, 0.2);
+  background: radial-gradient(circle at 50% 15%, #22332C 0%, #121C19 72%, #0B1210 100%);
+  border: 1px solid rgba(16, 185, 129, 0.2);
   box-shadow:
     0 22px 48px rgba(0, 0, 0, 0.45),
     inset 0 1px 0 rgba(255, 255, 255, 0.06);
 }
 
 .fliqlo-stage-active {
-  border-color: rgba(139, 92, 246, 0.45);
+  border-color: rgba(16, 185, 129, 0.45);
   box-shadow:
     0 26px 56px rgba(0, 0, 0, 0.55),
-    0 0 28px rgba(139, 92, 246, 0.22),
+    0 0 28px rgba(16, 185, 129, 0.18),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
@@ -270,7 +395,7 @@ textarea:focus-visible {
   width: 7.75rem;
   height: 8.75rem;
   border-radius: 1rem;
-  background: #17181c;
+  background: #121C19;
   perspective: 900px;
   box-shadow:
     0 14px 28px rgba(0, 0, 0, 0.55),
@@ -305,7 +430,7 @@ textarea:focus-visible {
   align-items: flex-end;
   border-top-left-radius: inherit;
   border-top-right-radius: inherit;
-  background: linear-gradient(180deg, #272930 0%, #1d1f25 100%);
+  background: linear-gradient(180deg, #2B3D36 0%, #22332C 100%);
 }
 
 .fliqlo-half-bottom,
@@ -314,7 +439,7 @@ textarea:focus-visible {
   align-items: flex-start;
   border-bottom-left-radius: inherit;
   border-bottom-right-radius: inherit;
-  background: linear-gradient(180deg, #16181c 0%, #1e2026 100%);
+  background: linear-gradient(180deg, #17241F 0%, #22332C 100%);
 }
 
 .fliqlo-digit {
@@ -324,7 +449,7 @@ textarea:focus-visible {
   font-size: 4.5rem;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: #F8FAFC;
+  color: #F1F5F2;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 }
 
@@ -363,7 +488,7 @@ textarea:focus-visible {
   right: 0;
   top: calc(50% - 1.5px);
   height: 3px;
-  background: #07080a;
+  background: #0B1210;
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
   z-index: 6;
 }
@@ -374,7 +499,7 @@ textarea:focus-visible {
   width: 4px;
   height: 10px;
   border-radius: 2px;
-  background: #2f333c;
+  background: #52635B;
   border: 1px solid rgba(255, 255, 255, 0.1);
   z-index: 7;
 }

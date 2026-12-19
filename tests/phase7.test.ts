@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ProductivityRepository } from '../src/storage/repository';
-import { DEFAULT_SETTINGS } from '../src/storage/seedData';
+import { createSeedData, DEFAULT_SETTINGS } from '../src/storage/seedData';
 import type {
   AppSettings,
   Category,
@@ -81,6 +81,21 @@ function session(overrides: Partial<FocusSessionRecord> = {}): FocusSessionRecor
     ...overrides,
   };
 }
+
+test('fresh NeuroTask workspace includes the requested academic and hackathon sample tasks', () => {
+  const { tasks } = createSeedData(new Date(2026, 11, 11, 12, 0, 0));
+  const titles = new Set(tasks.map((task) => task.title));
+
+  for (const title of [
+    'Physics Assignment',
+    'Mathematics Test Preparation',
+    'C Programming Project',
+    'Electronics Lab Report',
+    'Hackathon Project Development',
+  ]) {
+    assert.ok(titles.has(title), `Expected seeded sample task: ${title}`);
+  }
+});
 
 test('focus timer remaining time clamps at zero and rounds partial seconds up', () => {
   assert.equal(getRemainingSeconds(10_000, 1_001), 9);

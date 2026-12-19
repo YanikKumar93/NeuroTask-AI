@@ -55,10 +55,10 @@ const WorkspaceShell: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0D17] text-[#F8FAFC]">
+      <div className="min-h-screen flex items-center justify-center bg-[#0B1210] text-[#F1F5F2]">
         <div className="text-center space-y-3">
           <div className="w-9 h-9 border-2 border-violet-500 border-t-cyan-400 rounded-full animate-spin mx-auto" />
-          <p className="text-sm font-medium text-[#94A3B8]">Initializing NeuroTask AI...</p>
+          <p className="text-sm font-medium text-[#A7B0AC]">Initializing NeuroTask AI...</p>
         </div>
       </div>
     );
@@ -66,12 +66,12 @@ const WorkspaceShell: React.FC = () => {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#0B0D17] p-4">
-        <div className="max-w-md rounded-2xl bg-[#151827] border border-rose-500/30 p-6 text-center space-y-2">
+      <div className="min-h-screen flex items-center justify-center bg-[#0B1210] p-4">
+        <div className="max-w-md rounded-2xl bg-[#1A2823] border border-rose-500/30 p-6 text-center space-y-2">
           <h1 className="text-base font-semibold text-rose-400">
             Storage Initialization Failed
           </h1>
-          <p className="text-sm text-[#94A3B8]">{error}</p>
+          <p className="text-sm text-[#A7B0AC]">{error}</p>
         </div>
       </div>
     );
@@ -105,7 +105,7 @@ const WorkspaceShell: React.FC = () => {
   };
 
   return (
-    <div className="pcc-app-shell h-screen flex overflow-hidden text-slate-900 dark:text-[#F8FAFC]">
+    <div className="pcc-app-shell h-screen flex overflow-hidden text-slate-900 dark:text-[#F1F5F2]">
       <Sidebar mobileOpen={mobileNavOpen} onCloseMobile={() => setMobileNavOpen(false)} />
 
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
@@ -115,7 +115,7 @@ const WorkspaceShell: React.FC = () => {
             {(focusModeVisited || activePage === 'focus') && (
               <Suspense
                 fallback={
-                  <div className="py-12 text-center text-sm text-[#94A3B8]">
+                  <div className="py-12 text-center text-sm text-[#A7B0AC]">
                     Loading Focus Mode...
                   </div>
                 }
@@ -135,7 +135,7 @@ const WorkspaceShell: React.FC = () => {
               >
                 <Suspense
                   fallback={
-                    <div className="py-12 text-center text-sm text-[#94A3B8]">
+                    <div className="py-12 text-center text-sm text-[#A7B0AC]">
                       Loading NeuroTask AI module...
                     </div>
                   }
