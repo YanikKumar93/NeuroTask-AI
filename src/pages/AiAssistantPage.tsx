@@ -412,7 +412,7 @@ export const AiAssistantPage: React.FC = () => {
                         <button key={task.id} type="button" onClick={() => openTaskDetail(task.id)} className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-left dark:border-violet-500/15 dark:bg-[#1A2823]">
                           <span className="flex min-w-0 items-center gap-2">
                             <span className="text-[11px] font-bold text-violet-500">{index + 1}</span>
-                            <span className="truncate text-xs font-semibold text-slate-800 dark:text-slate-100">{task.title}</span>
+                            <span className="truncate text-xs font-semibold text-slate-800 dark:text-[#F1F5F2]">{task.title}</span>
                           </span>
                           <PriorityBadge priority={task.priority} />
                         </button>
@@ -427,10 +427,10 @@ export const AiAssistantPage: React.FC = () => {
                       Workload analysis
                     </div>
                     <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500">Open tasks</div><div className="mt-1 text-sm font-bold">{msg.workload.activeCount}</div></div>
-                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500">Estimated</div><div className="mt-1 text-sm font-bold">{formatDuration(msg.workload.estimatedMinutes)}</div></div>
-                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500">Daily capacity</div><div className="mt-1 text-sm font-bold">{formatDuration(msg.workload.capacityMinutes)}</div></div>
-                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500">Overdue</div><div className="mt-1 text-sm font-bold text-rose-500">{msg.workload.overdueCount}</div></div>
+                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500 dark:text-[#A7B0AC]">Open tasks</div><div className="mt-1 text-sm font-bold text-slate-900 dark:text-[#F1F5F2]">{msg.workload.activeCount}</div></div>
+                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500 dark:text-[#A7B0AC]">Estimated</div><div className="mt-1 text-sm font-bold text-slate-900 dark:text-[#F1F5F2]">{formatDuration(msg.workload.estimatedMinutes)}</div></div>
+                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500 dark:text-[#A7B0AC]">Daily capacity</div><div className="mt-1 text-sm font-bold text-slate-900 dark:text-[#F1F5F2]">{formatDuration(msg.workload.capacityMinutes)}</div></div>
+                      <div className="rounded-lg bg-slate-50 p-2.5 dark:bg-[#1A2823]"><div className="text-[10px] text-slate-500 dark:text-[#A7B0AC]">Overdue</div><div className="mt-1 text-sm font-bold text-rose-500 dark:text-rose-300">{msg.workload.overdueCount}</div></div>
                     </div>
                   </div>
                 )}
@@ -522,7 +522,7 @@ export const AiAssistantPage: React.FC = () => {
                       <p key={warning} className="text-[11px] text-amber-600 dark:text-amber-300">{warning}</p>
                     ))}
                     {msg.scheduleCards?.length === 0 && msg.schedule.unscheduled.length === 0 && (
-                      <p className="text-xs text-slate-500">No tasks fit this schedule window.</p>
+                      <p className="text-xs text-slate-500 dark:text-[#A7B0AC]">No tasks fit this schedule window.</p>
                     )}
                     <p className="border-t border-violet-500/15 pt-2 text-[11px] text-[#A7B0AC]">
                       {msg.schedule.explanation}
