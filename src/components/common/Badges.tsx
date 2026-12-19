@@ -9,50 +9,50 @@ import type {
 } from '../../types/domain';
 
 const PRIORITY_STYLES: Record<Priority, string> = {
-  Low: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  Medium: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-  High: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-  Critical: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
+  Low: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700/70',
+  Medium: 'bg-sky-50 text-sky-700 border-sky-200 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/30',
+  High: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
+  Critical: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/35',
 };
 
 const STATUS_STYLES: Record<TaskStatus | ProjectStatus, string> = {
   'Not Started':
-    'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+    'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800/80 dark:text-slate-300 dark:border-slate-700/70',
   'In Progress':
-    'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
+    'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/35',
   Completed:
-    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35',
   'On Hold':
-    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30',
 };
 
 const URGENCY_STYLES: Record<DeadlineClassification, string> = {
   Overdue:
-    'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800',
+    'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40',
   Critical:
-    'bg-orange-50 text-orange-800 border-orange-300 dark:bg-orange-950/70 dark:text-orange-300 dark:border-orange-800',
+    'bg-orange-50 text-orange-800 border-orange-300 dark:bg-violet-500/20 dark:text-violet-200 dark:border-violet-500/40',
   'At Risk':
-    'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35',
   'On Track':
-    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800',
+    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
   Completed:
-    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
 };
 
 const WORKLOAD_STYLES: Record<WorkloadClassification, string> = {
   Light:
-    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+    'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30',
   Moderate:
-    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
+    'bg-sky-50 text-sky-700 border-sky-200 dark:bg-cyan-500/15 dark:text-cyan-300 dark:border-cyan-500/30',
   Heavy:
-    'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
+    'bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35',
   Overloaded:
-    'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-950/80 dark:text-rose-300 dark:border-rose-800',
+    'bg-rose-100 text-rose-800 border-rose-300 dark:bg-rose-500/20 dark:text-rose-300 dark:border-rose-500/40',
 };
 
 export const PriorityBadge: React.FC<{ priority: Priority }> = ({ priority }) => (
   <span
-    className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${PRIORITY_STYLES[priority]}`}
+    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${PRIORITY_STYLES[priority]}`}
   >
     {priority}
   </span>
@@ -60,7 +60,7 @@ export const PriorityBadge: React.FC<{ priority: Priority }> = ({ priority }) =>
 
 export const StatusBadge: React.FC<{ status: TaskStatus | ProjectStatus }> = ({ status }) => (
   <span
-    className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${STATUS_STYLES[status]}`}
+    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${STATUS_STYLES[status]}`}
   >
     {status}
   </span>
@@ -72,7 +72,7 @@ export const UrgencyBadge: React.FC<{
 }> = ({ classification, title }) => (
   <span
     title={title}
-    className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${URGENCY_STYLES[classification]}`}
+    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${URGENCY_STYLES[classification]}`}
   >
     {classification}
   </span>
@@ -83,9 +83,9 @@ export const WorkloadBadge: React.FC<{
   label?: string;
 }> = ({ classification, label }) => (
   <span
-    className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${WORKLOAD_STYLES[classification]}`}
+    className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${WORKLOAD_STYLES[classification]}`}
   >
-    {label ?? (classification === 'Moderate' ? 'Moderate (Balanced)' : classification)}
+    {label ?? (classification === 'Moderate' ? 'Balanced' : classification)}
   </span>
 );
 
@@ -95,21 +95,21 @@ export const CategoryBadge: React.FC<{
 }> = ({ category, onClick }) => {
   if (!category) {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 text-slate-500 border border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700">
-        Uncategorized
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-100 text-slate-500 border border-slate-200 dark:bg-white/5 dark:text-[#94A3B8] dark:border-violet-500/15">
+        General
       </span>
     );
   }
 
   const baseClass =
-    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200';
+    'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-white border border-slate-200 text-slate-700 dark:bg-white/5 dark:border-violet-500/20 dark:text-[#F8FAFC]';
 
   if (onClick) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className={`${baseClass} hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer`}
+        className={`${baseClass} hover:border-violet-500/40 transition-colors cursor-pointer`}
       >
         <span
           className="w-2 h-2 rounded-full shrink-0"

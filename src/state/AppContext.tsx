@@ -372,11 +372,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     applyTheme();
     root.dataset.accent = settings.accentColor;
     root.style.setProperty('--pcc-accent', {
-      indigo: '#2563eb',
-      blue: '#2563eb',
-      teal: '#16a34a',
-      rose: '#eab308',
-      amber: '#eab308',
+      indigo: '#8B5CF6',
+      blue: '#6366F1',
+      teal: '#22D3EE',
+      rose: '#F43F5E',
+      amber: '#F59E0B',
     }[settings.accentColor]);
     if (settings.theme === 'system') {
       media.addEventListener('change', applyTheme);

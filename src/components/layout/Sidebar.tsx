@@ -1,9 +1,10 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import {
   BarChart3,
+  Bot,
   CalendarDays,
   CheckSquare,
-  Clock,
   FolderKanban,
   History,
   LayoutDashboard,
@@ -11,6 +12,7 @@ import {
   PanelLeftOpen,
   Radar,
   Settings,
+  Sparkles,
   Timer,
   X,
 } from 'lucide-react';
@@ -22,12 +24,36 @@ interface NavItem {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   badge?: number;
+  aiTag?: boolean;
 }
 
 interface SidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
+
+const NeuralBrandIcon: React.FC = () => (
+  <svg viewBox="0 0 36 36" fill="none" className="w-6 h-6" aria-hidden="true">
+    <defs>
+      <linearGradient id="nt-logo-grad" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stopColor="#8B5CF6" />
+        <stop offset="55%" stopColor="#6366F1" />
+        <stop offset="100%" stopColor="#22D3EE" />
+      </linearGradient>
+    </defs>
+    <path
+      d="M10 25L18 9L26 25M10 25H26M10 25L18 18.5M26 25L18 18.5M18 9V18.5"
+      stroke="url(#nt-logo-grad)"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <circle cx="18" cy="9" r="2.6" fill="#22D3EE" />
+    <circle cx="10" cy="25" r="2.6" fill="#8B5CF6" />
+    <circle cx="26" cy="25" r="2.6" fill="#6366F1" />
+    <circle cx="18" cy="18.5" r="2.3" fill="#F8FAFC" />
+  </svg>
+);
 
 export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) => {
   const {
@@ -48,34 +74,35 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   const radarAlertCount =
     deadlineOverview.overdue.length + deadlineOverview.critical.length;
 
-  const coreItems: NavItem[] = [
+  const primaryItems: NavItem[] = [
     { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    {
-      id: 'radar',
-      label: 'Deadline Radar',
-      icon: Radar,
-      badge: radarAlertCount,
-    },
     {
       id: 'tasks',
       label: 'My Tasks',
       icon: CheckSquare,
       badge: stats.pendingTasks + stats.inProgressTasks,
     },
+    { id: 'planner', label: 'AI Planner', icon: Sparkles, aiTag: true },
+    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+    { id: 'assistant', label: 'AI Assistant', icon: Bot, aiTag: true },
+    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
+    { id: 'focus', label: 'Focus Mode', icon: Timer },
+  ];
+
+  const workspaceModules: NavItem[] = [
     {
       id: 'projects',
       label: 'Projects',
       icon: FolderKanban,
       badge: activeProjectsCount,
     },
-  ];
-
-  const upcomingItems: NavItem[] = [
-    { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-    { id: 'planner', label: 'Planner', icon: Clock },
-    { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-    { id: 'history', label: 'Productivity History', icon: History },
-    { id: 'focus', label: 'Focus Mode', icon: Timer },
+    {
+      id: 'radar',
+      label: 'Deadline Radar',
+      icon: Radar,
+      badge: radarAlertCount,
+    },
+    { id: 'history', label: 'History', icon: History },
   ];
 
   const handleNavigate = (page: AppPage) => {
@@ -96,22 +123,38 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         type="button"
         onClick={() => handleNavigate(item.id)}
         title={collapsed ? item.label : undefined}
-        className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors cursor-pointer ${
+        className={`relative w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 cursor-pointer ${
           isActive
-            ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300'
-            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/70 dark:hover:text-slate-100'
+            ? 'nt-nav-active'
+            : 'text-slate-600 hover:bg-violet-500/10 hover:text-slate-900 dark:text-[#94A3B8] dark:hover:text-[#F8FAFC]'
         } ${collapsed ? 'justify-center px-2' : ''}`}
       >
-        <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-indigo-600 dark:text-indigo-400' : ''}`} />
+        {isActive && (
+          <motion.span
+            layoutId="nt-active-pill"
+            transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+            className="absolute inset-0 rounded-xl ring-1 ring-violet-500/35 pointer-events-none"
+          />
+        )}
+        <Icon
+          className={`w-4 h-4 shrink-0 transition-colors ${
+            isActive ? 'text-cyan-400' : item.aiTag ? 'text-violet-400' : ''
+          }`}
+        />
         {!collapsed && (
           <>
             <span className="flex-1 text-left truncate">{item.label}</span>
+            {item.aiTag && !isActive && (
+              <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded bg-violet-500/15 text-violet-300 border border-violet-500/25">
+                AI
+              </span>
+            )}
             {item.badge !== undefined && item.badge > 0 && (
               <span
                 className={`px-1.5 py-0.5 text-[11px] font-semibold rounded-md ${
                   isActive
-                    ? 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900 dark:text-indigo-200'
-                    : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'bg-violet-500/30 text-white border border-violet-400/30'
+                    : 'bg-slate-200/70 text-slate-700 dark:bg-white/5 dark:text-[#94A3B8]'
                 }`}
               >
                 {item.badge}
@@ -124,24 +167,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
   };
 
   const sidebarContent = (
-    <div className="pcc-sidebar flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800">
-      {/* Brand */}
+    <div className="pcc-sidebar flex flex-col h-full border-r">
+      {/* Brand Header */}
       <div
-        className={`h-16 flex items-center border-b border-slate-200 dark:border-slate-800 px-4 ${
+        className={`h-16 flex items-center border-b border-violet-500/15 px-4 ${
           collapsed ? 'justify-center' : 'justify-between'
         }`}
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="pcc-brand-mark w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
-            <img src="/icon.svg" alt="" className="w-full h-full rounded-xl" />
+          <div className="w-9 h-9 rounded-xl bg-[#151827] border border-violet-500/30 flex items-center justify-center shrink-0 shadow-[0_0_20px_rgba(139,92,246,0.25)]">
+            <NeuralBrandIcon />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                ORBIT
+              <div className="text-sm font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC] flex items-center gap-1.5 truncate">
+                <span>NeuroTask</span>
+                <span className="text-xs font-semibold px-1.5 py-0.2 rounded bg-gradient-to-r from-violet-500 to-cyan-400 text-slate-950">
+                  AI
+                </span>
               </div>
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Personal Productivity
+              <div className="text-[11px] text-slate-500 dark:text-[#94A3B8] truncate">
+                Neural Workflow OS
               </div>
             </div>
           )}
@@ -149,52 +195,54 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
         <button
           type="button"
           onClick={onCloseMobile}
-          className="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+          className="lg:hidden p-1.5 rounded-md text-slate-400 hover:text-white"
           aria-label="Close navigation"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
-      {/* Nav Groups */}
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6" aria-label="Main navigation">
+      {/* Navigation */}
+      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5" aria-label="Main navigation">
         <div>
           {!collapsed && (
-            <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Workspace
+            <div className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+              Command Center
             </div>
           )}
-          <div className="space-y-1">{coreItems.map(renderItem)}</div>
+          <div className="space-y-1">{primaryItems.map(renderItem)}</div>
         </div>
 
         <div>
           {!collapsed && (
-            <div className="px-3 mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-              Planning &amp; Insights
+            <div className="px-3 mb-2 text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500">
+              Workspace Modules
             </div>
           )}
-          <div className="space-y-1">{upcomingItems.map(renderItem)}</div>
+          <div className="space-y-1">{workspaceModules.map(renderItem)}</div>
         </div>
       </nav>
 
       {/* Bottom Settings & Collapse */}
-      <div className="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+      <div className="p-3 border-t border-violet-500/15 space-y-2">
         {renderItem({ id: 'settings', label: 'Settings', icon: Settings })}
 
         {!collapsed && (
-          <div className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+          <div className="px-3 py-1.5 rounded-lg bg-slate-100/80 dark:bg-[#151827] border border-violet-500/15 flex items-center justify-between text-[11px] text-slate-500 dark:text-[#94A3B8]">
             <span className="flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Local Storage
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22D3EE]" />
+              Neural Sync
             </span>
-            <span className="font-medium uppercase">{storageKind === 'indexeddb' ? 'IndexedDB' : 'WebStorage'}</span>
+            <span className="font-medium uppercase text-[10px]">
+              {storageKind === 'indexeddb' ? 'IndexedDB' : 'Local'}
+            </span>
           </div>
         )}
 
         <button
           type="button"
           onClick={() => updateSettings({ sidebarCollapsed: !collapsed })}
-          className={`hidden lg:flex w-full items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer ${
+          className={`hidden lg:flex w-full items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 dark:text-[#94A3B8] hover:bg-violet-500/10 hover:text-slate-900 dark:hover:text-white cursor-pointer ${
             collapsed ? 'justify-center px-2' : ''
           }`}
           title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -214,24 +262,22 @@ export const Sidebar: React.FC<SidebarProps> = ({ mobileOpen, onCloseMobile }) =
 
   return (
     <>
-      {/* Desktop persistent rail */}
       <aside
-        className={`hidden lg:block shrink-0 transition-all duration-150 ${
-          collapsed ? 'w-[72px]' : 'w-64'
+        className={`hidden lg:block shrink-0 transition-all duration-200 ${
+          collapsed ? 'w-[74px]' : 'w-64'
         }`}
       >
         {sidebarContent}
       </aside>
 
-      {/* Mobile overlay drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/40"
+            className="fixed inset-0 bg-black/65 backdrop-blur-xs"
             onClick={onCloseMobile}
             aria-hidden="true"
           />
-          <aside className="relative w-64 max-w-[80vw] h-full z-50">{sidebarContent}</aside>
+          <aside className="relative w-64 max-w-[82vw] h-full z-50">{sidebarContent}</aside>
         </div>
       )}
     </>

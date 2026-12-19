@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
   Activity,
   ArrowDownRight,
   ArrowUpRight,
@@ -49,88 +58,72 @@ const ChartCard: React.FC<{
   percentage?: boolean;
 }> = ({ title, subtitle, labels, series, emptyMessage = 'No records in this date range.', percentage }) => {
   const hasData = series.some((item) => item.values.some((value) => value > 0));
-  const chartWidth = Math.max(640, labels.length * 22);
-  const chartHeight = 210;
-  const left = 32;
-  const right = 12;
-  const top = 14;
-  const bottom = 38;
-  const plotWidth = chartWidth - left - right;
-  const plotHeight = chartHeight - top - bottom;
-  const maxValue = percentage ? 100 : Math.max(1, ...series.flatMap((item) => item.values));
-  const x = (index: number) =>
-    left + (labels.length <= 1 ? plotWidth / 2 : (index / (labels.length - 1)) * plotWidth);
-  const y = (value: number) => top + plotHeight - (Math.min(maxValue, value) / maxValue) * plotHeight;
-  const shownLabels = Math.min(7, labels.length);
+  const chartRows = useMemo(
+    () =>
+      labels.map((label, idx) => {
+        const row: Record<string, string | number> = { label };
+        for (const item of series) {
+          row[item.label] = item.values[idx] ?? 0;
+        }
+        return row;
+      }),
+    [labels, series]
+  );
 
   return (
-    <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 space-y-3">
+    <section className="rounded-xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-4 space-y-3">
       <div>
-        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
-        {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">{title}</h3>
+        {subtitle && <p className="text-xs text-slate-500 dark:text-[#94A3B8] mt-0.5">{subtitle}</p>}
       </div>
       {!hasData ? (
-        <div className="h-40 flex items-center justify-center text-xs text-slate-400">{emptyMessage}</div>
+        <div className="h-44 flex items-center justify-center text-xs text-slate-400">{emptyMessage}</div>
       ) : (
-        <div className="overflow-x-auto">
-          <svg
-            role="img"
-            aria-label={title}
-            viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-            className="w-full min-w-[640px] h-52"
-          >
-            {[0, 0.5, 1].map((step) => {
-              const value = maxValue * step;
-              const lineY = y(value);
-              return (
-                <g key={step}>
-                  <line x1={left} y1={lineY} x2={chartWidth - right} y2={lineY} stroke="currentColor" className="text-slate-200 dark:text-slate-700" strokeDasharray="3 4" />
-                  <text x={left - 5} y={lineY + 4} textAnchor="end" className="fill-slate-400" fontSize="10">
-                    {percentage ? `${Math.round(value)}%` : Math.round(value)}
-                  </text>
-                </g>
-              );
-            })}
-            {series.map((item) => (
-              <g key={item.label}>
-                {item.values.length === 1 ? (
-                  <circle cx={x(0)} cy={y(item.values[0])} r="3" fill={item.color} />
-                ) : (
-                  <>
-                    <path
-                      d={item.values.map((value, index) => `${index === 0 ? 'M' : 'L'} ${x(index)} ${y(value)}`).join(' ')}
-                      fill="none"
-                      stroke={item.color}
-                      strokeWidth="2"
-                      strokeLinejoin="round"
-                      strokeLinecap="round"
-                      vectorEffect="non-scaling-stroke"
-                    />
-                    {item.values.length <= 45 &&
-                      item.values.map((value, index) => (
-                        <circle key={`${item.label}-${index}`} cx={x(index)} cy={y(value)} r="2.5" fill={item.color}>
-                          <title>{labels[index]}: {value}{percentage ? '%' : ''}</title>
-                        </circle>
-                      ))}
-                  </>
-                )}
-              </g>
-            ))}
-            {labels.map((label, index) => {
-              const labelStep = Math.max(1, Math.ceil(labels.length / shownLabels));
-              if (index % labelStep !== 0 && index !== labels.length - 1) return null;
-              return (
-                <text key={`${label}-${index}`} x={x(index)} y={chartHeight - 10} textAnchor="middle" className="fill-slate-400" fontSize="9">
-                  {label}
-                </text>
-              );
-            })}
-          </svg>
+        <div className="h-52 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={chartRows} margin={{ top: 8, right: 12, left: -18, bottom: 0 }}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(139, 92, 246, 0.12)" vertical={false} />
+              <XAxis
+                dataKey="label"
+                tick={{ fill: '#94A3B8', fontSize: 10 }}
+                axisLine={false}
+                tickLine={false}
+                interval="preserveStartEnd"
+              />
+              <YAxis
+                domain={percentage ? [0, 100] : [0, 'auto']}
+                tickFormatter={(val) => (percentage ? `${val}%` : String(val))}
+                tick={{ fill: '#94A3B8', fontSize: 10 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#101321',
+                  borderColor: 'rgba(139, 92, 246, 0.35)',
+                  borderRadius: '10px',
+                  color: '#F8FAFC',
+                  fontSize: '12px',
+                }}
+              />
+              {series.map((item) => (
+                <Line
+                  key={item.label}
+                  type="monotone"
+                  dataKey={item.label}
+                  stroke={item.color}
+                  strokeWidth={2.2}
+                  dot={labels.length <= 25 ? { r: 2.5, fill: item.color } : false}
+                  activeDot={{ r: 4 }}
+                />
+              ))}
+            </LineChart>
+          </ResponsiveContainer>
         </div>
       )}
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {series.map((item) => (
-          <span key={item.label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">
+          <span key={item.label} className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-[#94A3B8]">
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }} />
             {item.label}
           </span>

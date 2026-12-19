@@ -172,6 +172,7 @@ export type AppPage =
   | 'projects'
   | 'calendar'
   | 'planner'
+  | 'assistant'
   | 'analytics'
   | 'history'
   | 'focus'

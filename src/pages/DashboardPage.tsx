@@ -1,24 +1,32 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
-  AlertCircle,
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  Activity,
   ArrowRight,
+  Bot,
   CalendarClock,
   CheckCircle2,
   Circle,
   Clock,
-  Flame,
-  FolderKanban,
-  Plus,
-  Radar,
+  Cpu,
+  Layers,
+  ListTodo,
+  Loader2,
   Sparkles,
-  Sun,
   TrendingUp,
-  X,
+  Zap,
 } from 'lucide-react';
 import { DEFAULT_TASK_FILTERS, useApp } from '../state/AppContext';
 import {
-  addDaysToDateString,
-  formatCountdown,
   formatDuration,
   formatRelativeDate,
   formatTimeDisplay,
@@ -26,26 +34,10 @@ import {
   isTaskOverdue,
 } from '../utils/date';
 import { classifyTaskDeadline } from '../utils/deadlineRadar';
-import { getUpcomingTasks, isImportantTask } from '../utils/metrics';
-import {
-  PriorityBadge,
-  UrgencyBadge,
-  WorkloadBadge,
-} from '../components/common/Badges';
-import { DailySummaryModal } from '../components/notifications/DailySummaryModal';
-import { computeDailyGoalsProgress, evaluateDayWorkload } from '../utils/workload';
+import { getUpcomingTasks, isImportantTask, PRIORITY_WEIGHT } from '../utils/metrics';
+import { CategoryBadge, PriorityBadge, UrgencyBadge } from '../components/common/Badges';
 import { getAnalyticsRange, getProductivityAnalytics } from '../utils/analytics';
-import type { DashboardWidgetId } from '../types/domain';
-
-const DASHBOARD_WIDGETS: Array<{ id: DashboardWidgetId; label: string }> = [
-  { id: 'welcome', label: 'Command summary' },
-  { id: 'metrics', label: 'Task metrics' },
-  { id: 'analytics', label: '7-day analytics' },
-  { id: 'planner', label: 'Today planner and workload' },
-  { id: 'radar', label: 'Deadline radar' },
-  { id: 'focus-upcoming', label: "Today's focus and upcoming tasks" },
-  { id: 'projects', label: 'Project progress' },
-];
+import { evaluateDayWorkload, getTasksForDate } from '../utils/workload';
 
 export const DashboardPage: React.FC = () => {
   const {
@@ -60,87 +52,31 @@ export const DashboardPage: React.FC = () => {
     setActivePage,
     setSelectedPlannerDate,
     setTaskFilters,
-    setSelectedProjectId,
-    openCreateTaskModal,
-    openFocusMode,
     openTaskDetail,
     toggleTaskCompletion,
+    addTaskToDailyPlan,
     toggleTodaysFocus,
   } = useApp();
 
-  const dashboardOrder = (id: DashboardWidgetId) => {
-    const index = settings.dashboard.order.indexOf(id);
-    return index < 0 ? DASHBOARD_WIDGETS.findIndex((widget) => widget.id === id) : index;
-  };
-  const isWidgetVisible = (id: DashboardWidgetId) =>
-    !settings.dashboard.hiddenWidgets.includes(id);
+  const [generatingPlan, setGeneratingPlan] = useState(false);
+  const [optimizingSchedule, setOptimizingSchedule] = useState(false);
+  const [aiBanner, setAiBanner] = useState<string | null>(null);
 
-  const [focusPickerOpen, setFocusPickerOpen] = useState(false);
-  const [summaryModalOpen, setSummaryModalOpen] = useState(false);
+  const todayStr = getTodayDateString();
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c])),
+    [categories]
+  );
 
   const radarMap = useMemo(
     () => new Map(radarEntries.map((e) => [e.task.id, e])),
     [radarEntries]
   );
 
-  // Surface active tasks based on deadline urgency, not a manual "important" flag.
-  const importantTasks = useMemo(
-    () =>
-      tasks.filter((task) =>
-        isImportantTask(task, radarMap.get(task.id)?.classification)
-      ),
-    [tasks, radarMap]
-  );
-
-  const focusTasks = useMemo(() => {
-    return tasks
-      .filter((t) => {
-        if (!t.isTodaysFocus) return false;
-        if (t.status === 'Completed') return settings.showCompletedInFocus;
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.status === 'Completed' && b.status !== 'Completed') return 1;
-        if (a.status !== 'Completed' && b.status === 'Completed') return -1;
-        return (a.deadlineDate ?? '9999-99-99').localeCompare(b.deadlineDate ?? '9999-99-99');
-      });
-  }, [tasks, settings.showCompletedInFocus]);
-
-  const nonFocusImportantCandidates = useMemo(
-    () =>
-      tasks.filter(
-        (t) =>
-          !t.isTodaysFocus &&
-          isImportantTask(t, radarMap.get(t.id)?.classification)
-      ),
-    [tasks, radarMap]
-  );
-
-  const importantUpcomingTasks = useMemo(
-    () =>
-      getUpcomingTasks(tasks)
-        .filter((t) => isImportantTask(t, radarMap.get(t.id)?.classification))
-        .slice(0, 5),
-    [tasks, radarMap]
-  );
-
-  const todayStr = getTodayDateString();
   const todayWorkload = useMemo(
     () => evaluateDayWorkload(todayStr, tasks, dailyPlans, settings.workload),
     [todayStr, tasks, dailyPlans, settings.workload]
-  );
-  const todayImportantTasks = useMemo(
-    () =>
-      todayWorkload.tasks.filter((t) =>
-        isImportantTask(t, radarMap.get(t.id)?.classification)
-      ),
-    [todayWorkload.tasks, radarMap]
-  );
-
-  const todayPlan = dailyPlans.find((plan) => plan.date === todayStr);
-  const todayGoals = useMemo(
-    () => computeDailyGoalsProgress(todayPlan, todayWorkload.tasks),
-    [todayPlan, todayWorkload.tasks]
   );
 
   const recentAnalytics = useMemo(() => {
@@ -156,634 +92,598 @@ export const DashboardPage: React.FC = () => {
     );
   }, [tasks, historyEvents, projectsWithMetrics, categories, settings.workload]);
 
-  const upcomingDays = useMemo(
-    () =>
-      [1, 2, 3].map((offset) => {
-        const date = addDaysToDateString(todayStr, offset);
-        return {
-          date,
-          workload: evaluateDayWorkload(date, tasks, dailyPlans, settings.workload),
-        };
-      }),
-    [todayStr, tasks, dailyPlans, settings.workload]
+  // Weekly chart data formatted for Recharts
+  const weeklyChartData = useMemo(() => {
+    return recentAnalytics.buckets.map((point) => {
+      const plannedCount = getTasksForDate(point.date, tasks, dailyPlans).allDayTasks.length;
+      return {
+        day: point.label,
+        completed: point.completed,
+        planned: plannedCount,
+        score: point.completionRate,
+      };
+    });
+  }, [recentAnalytics.buckets, tasks, dailyPlans]);
+
+  // Today's workflow timeline: focus/planned/important tasks due or planned for today
+  const workflowTasks = useMemo(() => {
+    const merged = new Map<string, (typeof tasks)[number]>();
+    for (const t of todayWorkload.tasks) {
+      merged.set(t.id, t);
+    }
+    for (const t of tasks) {
+      if (t.isTodaysFocus || isImportantTask(t, radarMap.get(t.id)?.classification)) {
+        merged.set(t.id, t);
+      }
+    }
+    return Array.from(merged.values())
+      .filter((t) => t.status !== 'Completed' || t.isTodaysFocus || t.plannedDate === todayStr)
+      .sort((a, b) => {
+        if (a.status === 'Completed' && b.status !== 'Completed') return 1;
+        if (a.status !== 'Completed' && b.status === 'Completed') return -1;
+        if (a.isTodaysFocus !== b.isTodaysFocus) return a.isTodaysFocus ? -1 : 1;
+        return PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+      })
+      .slice(0, 6);
+  }, [tasks, todayWorkload.tasks, radarMap, todayStr]);
+
+  const upcomingDeadlines = useMemo(
+    () => getUpcomingTasks(tasks).slice(0, 6),
+    [tasks]
   );
 
-  const openPlannerDate = (date: string) => {
-    setSelectedPlannerDate(date);
-    setActivePage('planner');
-  };
-
-  const urgentRadarSlice = useMemo(
-    () =>
-      radarEntries
-        .filter(
-          (e) =>
-            isImportantTask(e.task, e.classification) &&
-            (e.classification === 'Overdue' ||
-              e.classification === 'Critical' ||
-              e.classification === 'At Risk')
-        )
-        .slice(0, 3),
-    [radarEntries]
-  );
+  // Compute dynamic Productivity Score (0 - 100)
+  const productivityScore = useMemo(() => {
+    if (stats.totalTasks === 0) return 100;
+    const base = stats.completionPercentage * 0.65;
+    const recentRate = recentAnalytics.completionPercentage * 0.25;
+    const overduePenalty = Math.min(20, stats.overdueTasks * 4);
+    return Math.max(0, Math.min(100, Math.round(base + recentRate + 10 - overduePenalty)));
+  }, [stats, recentAnalytics.completionPercentage]);
 
   const navigateWithFilters = (patch: Partial<typeof DEFAULT_TASK_FILTERS>) => {
     setTaskFilters({ ...DEFAULT_TASK_FILTERS, ...patch });
     setActivePage('tasks');
   };
 
-  const statCards = [
+  const runAiPlanOptimization = async (mode: 'generate' | 'optimize') => {
+    if (mode === 'generate') setGeneratingPlan(true);
+    else setOptimizingSchedule(true);
+
+    try {
+      await new Promise((r) => setTimeout(r, 650));
+      const candidates = tasks
+        .filter((t) => t.status !== 'Completed')
+        .sort((a, b) => {
+          const aOver = isTaskOverdue(a) ? 1 : 0;
+          const bOver = isTaskOverdue(b) ? 1 : 0;
+          if (aOver !== bOver) return bOver - aOver;
+          if (PRIORITY_WEIGHT[b.priority] !== PRIORITY_WEIGHT[a.priority]) {
+            return PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority];
+          }
+          return (a.deadlineDate ?? '9999-99-99').localeCompare(b.deadlineDate ?? '9999-99-99');
+        });
+
+      let allocatedMinutes = 0;
+      const cap = settings.workload.dailyCapacityMinutes;
+      let addedCount = 0;
+
+      for (const task of candidates.slice(0, 5)) {
+        const est = task.estimatedDurationMinutes ?? 30;
+        if (allocatedMinutes + est > cap && addedCount >= 2) break;
+        if (task.plannedDate !== todayStr) {
+          await addTaskToDailyPlan(todayStr, task.id);
+          addedCount += 1;
+        }
+        if (!task.isTodaysFocus && addedCount <= 3) {
+          await toggleTodaysFocus(task.id);
+        }
+        allocatedMinutes += est;
+      }
+
+      setAiBanner(
+        mode === 'generate'
+          ? `AI Plan generated: ${Math.max(1, addedCount || candidates.slice(0, 3).length)} priority tasks aligned to today's ${formatDuration(cap)} capacity.`
+          : `Schedule optimized: tasks rebalanced by urgency, deadline proximity, and estimated effort.`
+      );
+    } finally {
+      setGeneratingPlan(false);
+      setOptimizingSchedule(false);
+    }
+  };
+
+  const trendDelta = recentAnalytics.completionChange;
+  const formatTrend = (offset = 0) => {
+    const val = trendDelta + offset;
+    return `${val >= 0 ? '+' : ''}${val}%`;
+  };
+
+  const overviewCards = [
     {
-      label: 'Deadline Focus',
-      value: importantTasks.length,
-      icon: Flame,
-      tone: 'text-amber-600 bg-amber-50 dark:text-amber-400 dark:bg-amber-950/60',
-      onClick: () => navigateWithFilters({ hideCompleted: true }),
+      label: 'Total Tasks',
+      value: stats.totalTasks,
+      trend: `${tasks.filter((t) => t.status !== 'Completed').length} active`,
+      icon: Layers,
+      accent: 'from-violet-500/20 to-indigo-500/5 border-violet-500/25',
+      iconTone: 'text-violet-400 bg-violet-500/15',
+      onClick: () => navigateWithFilters({}),
     },
     {
-      label: 'Overdue',
-      value: stats.overdueTasks,
-      icon: AlertCircle,
-      tone:
-        stats.overdueTasks > 0
-          ? 'text-rose-600 bg-rose-50 dark:text-rose-400 dark:bg-rose-950/60'
-          : 'text-slate-600 bg-slate-100 dark:text-slate-300 dark:bg-slate-800',
-      onClick: () => navigateWithFilters({ onlyOverdue: true }),
-    },
-    {
-      label: 'Completed',
+      label: 'Completed Tasks',
       value: stats.completedTasks,
+      trend: `${formatTrend()} vs last wk`,
       icon: CheckCircle2,
-      tone: 'text-emerald-600 bg-emerald-50 dark:text-emerald-400 dark:bg-emerald-950/60',
+      accent: 'from-cyan-500/20 to-emerald-500/5 border-cyan-500/25',
+      iconTone: 'text-cyan-400 bg-cyan-500/15',
       onClick: () => navigateWithFilters({ status: 'Completed' }),
     },
     {
-      label: "Today's Load",
-      value: formatDuration(todayWorkload.activeEstimatedMinutes),
-      icon: Clock,
-      tone: 'text-indigo-600 bg-indigo-50 dark:text-indigo-400 dark:bg-indigo-950/60',
-      onClick: () => openPlannerDate(todayStr),
+      label: 'Pending Tasks',
+      value: stats.pendingTasks + stats.inProgressTasks,
+      trend: `${stats.overdueTasks} overdue`,
+      icon: ListTodo,
+      accent: 'from-indigo-500/20 to-blue-500/5 border-indigo-500/25',
+      iconTone: 'text-indigo-400 bg-indigo-500/15',
+      onClick: () => navigateWithFilters({ hideCompleted: true }),
+    },
+    {
+      label: 'Productivity Score',
+      value: `${productivityScore}%`,
+      trend: `${formatTrend(4)} efficiency`,
+      icon: Zap,
+      accent: 'from-fuchsia-500/20 to-violet-500/5 border-violet-500/30',
+      iconTone: 'text-cyan-300 bg-violet-500/20',
+      onClick: () => setActivePage('analytics'),
     },
   ];
 
   return (
-    <div className="pcc-dashboard flex flex-col gap-4">
-      {/* Minimal Command Hero */}
-      {isWidgetVisible('welcome') && (
-        <section
-          style={{ order: dashboardOrder('welcome') }}
-          className="pcc-hero rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
-        >
-          <div className="space-y-1">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-indigo-600 dark:text-indigo-400">
-              ORBIT · YOUR DAY AT A GLANCE
-            </span>
-            <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-              {importantTasks.length === 0
-                ? 'No approaching deadlines need attention.'
-                : `${importantTasks.length} task${importantTasks.length === 1 ? '' : 's'} approaching a deadline`}
+    <div className="space-y-6">
+      {/* A. Welcome Section */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="nt-neural-surface rounded-2xl p-6 sm:p-7"
+      >
+        <div className="nt-neural-mesh absolute inset-0 opacity-40 pointer-events-none" />
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-500/15 border border-violet-400/30 text-[11px] font-semibold uppercase tracking-[0.15em] text-cyan-300">
+              <Sparkles className="w-3.5 h-3.5 text-violet-300" />
+              <span>NeuroTask AI Engine Active</span>
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight nt-gradient-text">
+              Your productivity, intelligently managed.
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
-              {stats.todaysFocusCount} in Today&apos;s Focus · {stats.overdueTasks} overdue ·{' '}
-              {stats.completionPercentage}% overall completion
+            <p className="text-sm text-[#94A3B8]">
+              Let AI organize your workflow and help you stay ahead.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
             <button
               type="button"
-              onClick={() => setSummaryModalOpen(true)}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/80 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 text-xs font-medium hover:bg-amber-100/80 cursor-pointer"
+              onClick={() => void runAiPlanOptimization('generate')}
+              disabled={generatingPlan}
+              className="nt-btn-glow inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-semibold cursor-pointer disabled:opacity-70"
             >
-              <Sun className="w-3.5 h-3.5" />
-              <span>Daily Summary</span>
+              {generatingPlan ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Generating Neural Plan...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-4 h-4" />
+                  <span>Generate My Plan</span>
+                </>
+              )}
             </button>
 
             <button
               type="button"
-              onClick={() => openCreateTaskModal()}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs cursor-pointer"
+              onClick={() => setActivePage('assistant')}
+              className="inline-flex items-center gap-2 px-4 py-3 rounded-xl border border-violet-500/30 bg-[#151827]/80 text-sm font-medium text-[#F8FAFC] hover:border-cyan-400/50 transition-colors cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
-              <span>Add Task</span>
+              <Bot className="w-4 h-4 text-cyan-400" />
+              <span>Ask AI Assistant</span>
             </button>
           </div>
-        </section>
-      )}
+        </div>
 
-      {/* Clean 4-Card KPI Strip */}
-      {isWidgetVisible('metrics') && (
-        <section
-          style={{ order: dashboardOrder('metrics') }}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4"
-        >
-          {statCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <button
-                key={card.label}
-                type="button"
-                onClick={card.onClick}
-                className="text-left rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-5 py-4 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    {card.label}
-                  </span>
-                  <span className={`p-1.5 rounded-lg ${card.tone}`}>
-                    <Icon className="w-4 h-4" />
-                  </span>
-                </div>
-                <div className="mt-2 text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+        {aiBanner && (
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="relative z-10 mt-4 px-4 py-2.5 rounded-xl bg-cyan-500/10 border border-cyan-400/30 text-xs text-cyan-200 flex items-center justify-between gap-3"
+          >
+            <span className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-cyan-400 shrink-0" />
+              {aiBanner}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedPlannerDate(todayStr);
+                setActivePage('planner');
+              }}
+              className="font-semibold text-cyan-300 hover:underline shrink-0 cursor-pointer"
+            >
+              Open AI Planner →
+            </button>
+          </motion.div>
+        )}
+      </motion.section>
+
+      {/* B. Productivity Overview Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {overviewCards.map((card, index) => {
+          const Icon = card.icon;
+          return (
+            <motion.button
+              key={card.label}
+              type="button"
+              onClick={card.onClick}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.28, delay: index * 0.05 }}
+              whileHover={{ y: -3 }}
+              className={`text-left rounded-2xl bg-gradient-to-br ${card.accent} bg-white dark:bg-[#151827] border p-5 cursor-pointer transition-shadow hover:shadow-[0_12px_30px_rgba(139,92,246,0.16)]`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-slate-500 dark:text-[#94A3B8]">
+                  {card.label}
+                </span>
+                <span className={`p-2 rounded-xl ${card.iconTone}`}>
+                  <Icon className="w-4 h-4" />
+                </span>
+              </div>
+              <div className="mt-3 flex items-baseline justify-between gap-2">
+                <span className="text-3xl font-bold tracking-tight text-slate-900 dark:text-[#F8FAFC]">
                   {card.value}
-                </div>
-              </button>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Primary Focus & Important Deadlines Split */}
-      {isWidgetVisible('focus-upcoming') && (
-        <div
-          style={{ order: dashboardOrder('focus-upcoming') }}
-          className="grid grid-cols-1 xl:grid-cols-12 gap-5"
-        >
-          {/* Today's Focus */}
-          <section className="xl:col-span-7 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-1.5 rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
-                  <Sparkles className="w-4 h-4" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    Today&apos;s Focus
-                  </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Pinned high-impact tasks for today
-                  </p>
-                </div>
+                </span>
+                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-600 dark:text-cyan-400">
+                  <TrendingUp className="w-3 h-3" />
+                  {card.trend}
+                </span>
               </div>
+            </motion.button>
+          );
+        })}
+      </section>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => setFocusPickerOpen((v) => !v)}
-                  className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
-                >
-                  {focusPickerOpen ? 'Close' : '+ Pin Important'}
-                </button>
+      {/* C. Today's Workflow + D. AI Planner Card */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+        {/* C. Today's Workflow Timeline */}
+        <section className="xl:col-span-7 rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 flex flex-col">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-violet-500/15 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="p-2 rounded-xl bg-violet-500/15 text-violet-400">
+                <CalendarClock className="w-4 h-4" />
               </div>
-            </div>
-
-            {focusPickerOpen && (
-              <div className="px-5 py-3 bg-amber-50/50 dark:bg-amber-950/20 border-b border-amber-200/70 dark:border-amber-900/50">
-                <div className="text-xs font-medium text-amber-900 dark:text-amber-200 mb-2">
-                  Choose an approaching-deadline task for Today&apos;s Focus:
-                </div>
-                {nonFocusImportantCandidates.length === 0 ? (
-                  <div className="text-xs text-slate-500">
-                    No unpinned tasks with approaching deadlines.
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto">
-                    {nonFocusImportantCandidates.map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => toggleTodaysFocus(t.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-slate-800 border border-amber-200 dark:border-amber-800 text-slate-700 dark:text-slate-200 hover:bg-amber-50 dark:hover:bg-slate-700 cursor-pointer"
-                      >
-                        <Plus className="w-3 h-3 text-amber-600" />
-                        <span className="truncate max-w-[200px]">{t.title}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="p-4 flex-1">
-              {focusTasks.length === 0 ? (
-                <div className="py-10 text-center">
-                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                    No tasks pinned to Today&apos;s Focus.
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Add a task, then pin it here when its deadline needs focus.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {focusTasks.map((task) => {
-                    const isCompleted = task.status === 'Completed';
-                    const overdue = isTaskOverdue(task);
-                    const radar =
-                      radarMap.get(task.id) ?? classifyTaskDeadline(task, settings.radarRules);
-
-                    return (
-                      <div
-                        key={task.id}
-                        className={`flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border transition-colors ${
-                          isCompleted
-                            ? 'bg-slate-50/70 border-slate-200/70 dark:bg-slate-800/30 dark:border-slate-800 opacity-70'
-                            : 'bg-white border-slate-200 dark:bg-slate-900 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <button
-                            type="button"
-                            onClick={() => toggleTaskCompletion(task.id)}
-                            aria-label={isCompleted ? `Reopen ${task.title}` : `Complete ${task.title}`}
-                            className={`shrink-0 cursor-pointer ${
-                              isCompleted
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-slate-400 hover:text-indigo-600 dark:text-slate-500 dark:hover:text-indigo-400'
-                            }`}
-                          >
-                            {isCompleted ? (
-                              <CheckCircle2 className="w-5 h-5" />
-                            ) : (
-                              <Circle className="w-5 h-5" />
-                            )}
-                          </button>
-                          <div className="min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => openTaskDetail(task.id)}
-                              className={`text-left text-sm font-medium hover:text-indigo-600 dark:hover:text-indigo-400 truncate block w-full cursor-pointer ${
-                                isCompleted
-                                  ? 'line-through text-slate-400 dark:text-slate-500'
-                                  : 'text-slate-900 dark:text-slate-100'
-                              }`}
-                            >
-                              {task.title}
-                            </button>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                              <PriorityBadge priority={task.priority} />
-                              <UrgencyBadge classification={radar.classification} />
-                              {task.deadlineDate && (
-                                <span
-                                  className={`text-[11px] font-medium ${
-                                    overdue
-                                      ? 'text-rose-600 dark:text-rose-400'
-                                      : 'text-slate-500 dark:text-slate-400'
-                                  }`}
-                                >
-                                  {formatRelativeDate(task.deadlineDate)}
-                                  {task.deadlineTime && ` · ${formatTimeDisplay(task.deadlineTime)}`}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleTodaysFocus(task.id)}
-                          title="Remove from Today's Focus"
-                          aria-label={`Remove ${task.title} from Today's Focus`}
-                          className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-slate-800 cursor-pointer shrink-0"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
-
-          {/* Important Deadlines */}
-          <section className="xl:col-span-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Important Deadlines
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Today&apos;s Workflow
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Overdue or approaching deadlines
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Prioritized execution timeline · {formatDuration(todayWorkload.activeEstimatedMinutes)} remaining
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => navigateWithFilters({ hideCompleted: true })}
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-              >
-                <span>All tasks</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
             </div>
+            <button
+              type="button"
+              onClick={() => setActivePage('tasks')}
+              className="inline-flex items-center gap-1 text-xs font-medium text-violet-500 dark:text-cyan-400 hover:underline cursor-pointer"
+            >
+              <span>All Tasks</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-            <div className="p-4 flex-1">
-              {importantUpcomingTasks.length === 0 ? (
-                <div className="py-10 text-center">
-                  <p className="text-sm font-medium text-slate-700 dark:text-slate-200">
-                    No important upcoming deadlines.
-                  </p>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Routine tasks remain organized in My Tasks.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {importantUpcomingTasks.map((task) => {
-                    const overdue = isTaskOverdue(task);
-                    const radar =
-                      radarMap.get(task.id) ?? classifyTaskDeadline(task, settings.radarRules);
-                    return (
-                      <div
-                        key={task.id}
-                        className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+          <div className="p-5 flex-1">
+            {workflowTasks.length === 0 ? (
+              <div className="py-12 text-center space-y-2">
+                <p className="text-sm font-medium text-slate-700 dark:text-[#F8FAFC]">
+                  Your timeline is open.
+                </p>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Click &ldquo;Generate My Plan&rdquo; above to let NeuroTask AI populate today&apos;s workflow.
+                </p>
+              </div>
+            ) : (
+              <div className="relative space-y-3 before:absolute before:left-[15px] before:top-3 before:bottom-3 before:w-[1.5px] before:bg-gradient-to-b before:from-violet-500/50 before:via-indigo-500/30 before:to-cyan-400/20">
+                {workflowTasks.map((task) => {
+                  const category = task.categoryId ? categoryMap.get(task.categoryId) : undefined;
+                  const completed = task.status === 'Completed';
+                  const overdue = isTaskOverdue(task);
+
+                  return (
+                    <motion.div
+                      key={task.id}
+                      layout
+                      whileHover={{ x: 3 }}
+                      transition={{ duration: 0.15 }}
+                      className={`relative pl-10 pr-3.5 py-3 rounded-xl border transition-colors ${
+                        completed
+                          ? 'bg-slate-50/60 border-slate-200/70 dark:bg-white/[0.02] dark:border-violet-500/10 opacity-65'
+                          : 'bg-white border-slate-200 dark:bg-[#101321]/80 dark:border-violet-500/15 hover:border-violet-400/40'
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void toggleTaskCompletion(task.id)}
+                        aria-label={completed ? `Reopen ${task.title}` : `Complete ${task.title}`}
+                        className="absolute left-1.5 top-3.5 w-7 h-7 rounded-full bg-[#151827] flex items-center justify-center cursor-pointer transition-transform active:scale-90"
                       >
-                        <div className="flex items-center gap-2.5 min-w-0">
+                        {completed ? (
+                          <CheckCircle2 className="w-5 h-5 text-cyan-400" />
+                        ) : (
+                          <Circle className="w-5 h-5 text-violet-400/70 hover:text-cyan-400" />
+                        )}
+                      </button>
+
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 space-y-1.5">
                           <button
                             type="button"
-                            onClick={() => toggleTaskCompletion(task.id)}
-                            aria-label={`Complete ${task.title}`}
-                            className="text-slate-400 hover:text-indigo-600 dark:text-slate-500 dark:hover:text-indigo-400 shrink-0 cursor-pointer"
+                            onClick={() => openTaskDetail(task.id)}
+                            className={`text-left text-sm font-medium hover:text-cyan-400 cursor-pointer ${
+                              completed
+                                ? 'line-through text-slate-400'
+                                : 'text-slate-900 dark:text-[#F8FAFC]'
+                            }`}
                           >
-                            <Circle className="w-4 h-4" />
+                            {task.title}
                           </button>
-                          <div className="min-w-0">
-                            <button
-                              type="button"
-                              onClick={() => openTaskDetail(task.id)}
-                              className="text-left text-sm font-medium text-slate-900 dark:text-slate-100 hover:text-indigo-600 dark:hover:text-indigo-400 truncate block w-full cursor-pointer"
-                            >
-                              {task.title}
-                            </button>
-                            <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                              {task.priority} · {radar.classification}
-                            </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <CategoryBadge category={category} />
+                            <PriorityBadge priority={task.priority} />
+                            {task.estimatedDurationMinutes && (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                                <Clock className="w-3 h-3 text-cyan-400" />
+                                {formatDuration(task.estimatedDurationMinutes)}
+                              </span>
+                            )}
                           </div>
                         </div>
 
-                        <span
-                          className={`px-2 py-0.5 rounded-md text-[11px] font-semibold shrink-0 ${
-                            overdue
-                              ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                              : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
-                          }`}
-                        >
-                          {formatRelativeDate(task.deadlineDate)}
-                        </span>
+                        {task.deadlineDate && (
+                          <span
+                            className={`text-[11px] font-semibold px-2 py-0.5 rounded-md shrink-0 ${
+                              overdue
+                                ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                : 'bg-violet-500/10 text-slate-600 dark:text-[#94A3B8] border border-violet-500/15'
+                            }`}
+                          >
+                            {formatRelativeDate(task.deadlineDate)}
+                            {task.deadlineTime && ` · ${formatTimeDisplay(task.deadlineTime)}`}
+                          </span>
+                        )}
                       </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* Compact Planner & Daily Goals Row */}
-      {isWidgetVisible('planner') && (
-        <section
-          style={{ order: dashboardOrder('planner') }}
-          className="grid grid-cols-1 xl:grid-cols-12 gap-5"
-        >
-          <div className="xl:col-span-7 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <CalendarClock className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Today&apos;s Plan &amp; Deadlines
-                </h3>
+                    </motion.div>
+                  );
+                })}
               </div>
-              <div className="flex items-center gap-3">
+            )}
+          </div>
+        </section>
+
+        {/* D. AI Planner Card + F. Upcoming Deadlines */}
+        <div className="xl:col-span-5 flex flex-col gap-5">
+          {/* D. AI Workflow Planner Card */}
+          <section className="nt-neural-surface rounded-2xl p-6 space-y-4">
+            <div className="nt-neural-mesh absolute inset-0 opacity-45 pointer-events-none" />
+            <div className="relative z-10 space-y-4">
+              <div className="flex items-center justify-between">
+                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-400 p-[1.5px] shadow-[0_0_24px_rgba(139,92,246,0.35)]">
+                  <div className="w-full h-full rounded-[10px] bg-[#101321] flex items-center justify-center">
+                    <Sparkles className="w-5 h-5 text-cyan-300 animate-pulse" />
+                  </div>
+                </div>
+                <span className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+                  {todayWorkload.utilizationPercentage}% Capacity Used
+                </span>
+              </div>
+
+              <div>
+                <h3 className="text-lg font-bold text-[#F8FAFC]">AI Workflow Planner</h3>
+                <p className="mt-1 text-xs text-[#94A3B8] leading-relaxed">
+                  Let NeuroTask optimize your schedule. Automatically balances priorities, deadlines,
+                  and estimated effort around your {formatDuration(todayWorkload.capacityMinutes)} daily capacity.
+                </p>
+              </div>
+
+              <div className="h-2 rounded-full bg-[#0B0D17]/80 overflow-hidden border border-violet-500/20">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(100, todayWorkload.utilizationPercentage)}%` }}
+                  transition={{ duration: 0.7, ease: 'easeOut' }}
+                  className="h-full rounded-full bg-gradient-to-r from-violet-500 via-indigo-500 to-cyan-400"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
                 <button
                   type="button"
-                  onClick={() => openFocusMode()}
-                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  onClick={() => void runAiPlanOptimization('optimize')}
+                  disabled={optimizingSchedule}
+                  className="nt-btn-glow inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold cursor-pointer disabled:opacity-70"
                 >
-                  Focus Watch
+                  {optimizingSchedule ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      <span>Optimizing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Zap className="w-3.5 h-3.5" />
+                      <span>Optimize Schedule</span>
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => openPlannerDate(todayStr)}
-                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+                  onClick={() => {
+                    setSelectedPlannerDate(todayStr);
+                    setActivePage('planner');
+                  }}
+                  className="px-3.5 py-2.5 rounded-xl border border-violet-500/30 bg-[#101321]/70 text-xs font-medium text-[#F8FAFC] hover:border-cyan-400/50 cursor-pointer"
                 >
                   Open Planner →
                 </button>
               </div>
             </div>
+          </section>
 
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <WorkloadBadge classification={todayWorkload.classification} />
-                <span className="text-slate-600 dark:text-slate-300 font-medium">
-                  {formatDuration(todayWorkload.activeEstimatedMinutes)} /{' '}
-                  {formatDuration(todayWorkload.capacityMinutes)}
-                </span>
+          {/* F. Upcoming Deadlines */}
+          <section className="rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-5 flex-1 flex flex-col">
+            <div className="flex items-center justify-between mb-3.5">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                  Upcoming Deadlines
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                  Next due items with urgency radar
+                </p>
               </div>
-              <span className="text-slate-500 dark:text-slate-400">
-                {todayImportantTasks.length} deadline-driven planned
-              </span>
+              <button
+                type="button"
+                onClick={() => setActivePage('radar')}
+                className="text-xs font-medium text-violet-500 dark:text-cyan-400 hover:underline cursor-pointer"
+              >
+                Radar →
+              </button>
             </div>
 
-            {todayImportantTasks.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                No deadline-driven tasks planned for today.
+            {upcomingDeadlines.length === 0 ? (
+              <p className="py-8 text-center text-xs text-[#94A3B8]">
+                No upcoming deadlines scheduled.
               </p>
             ) : (
-              <div className="space-y-1.5">
-                {todayImportantTasks.slice(0, 3).map((task) => (
-                  <button
-                    key={task.id}
-                    type="button"
-                    onClick={() => openTaskDetail(task.id)}
-                    className="w-full flex items-center justify-between gap-3 rounded-lg px-3 py-2 text-left border border-slate-100 dark:border-slate-800 hover:border-indigo-200 dark:hover:border-indigo-700 cursor-pointer"
-                  >
-                    <span className="truncate text-xs font-medium text-slate-900 dark:text-slate-100">
-                      {task.title}
-                    </span>
-                    <PriorityBadge priority={task.priority} />
-                  </button>
-                ))}
+              <div className="divide-y divide-slate-100 dark:divide-violet-500/10">
+                {upcomingDeadlines.map((task) => {
+                  const radar =
+                    radarMap.get(task.id) ?? classifyTaskDeadline(task, settings.radarRules);
+                  return (
+                    <button
+                      key={task.id}
+                      type="button"
+                      onClick={() => openTaskDetail(task.id)}
+                      className="w-full py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-left hover:opacity-90 cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900 dark:text-[#F8FAFC] truncate">
+                          {task.title}
+                        </div>
+                        <div className="text-[11px] text-slate-500 dark:text-[#94A3B8]">
+                          Due {formatRelativeDate(task.deadlineDate)}
+                          {task.deadlineTime && ` · ${formatTimeDisplay(task.deadlineTime)}`}
+                        </div>
+                      </div>
+                      <UrgencyBadge classification={radar.classification} />
+                    </button>
+                  );
+                })}
               </div>
             )}
-          </div>
+          </section>
+        </div>
+      </div>
 
-          <div className="xl:col-span-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Daily Goals &amp; Next 3 Days
+      {/* E. Weekly Productivity Analytics (Recharts) */}
+      <section className="rounded-2xl bg-white dark:bg-[#151827] border border-slate-200 dark:border-violet-500/15 p-5 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-cyan-500/15 text-cyan-400">
+              <Activity className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-[#F8FAFC]">
+                Weekly Productivity Analytics
               </h3>
-              <button
-                type="button"
-                onClick={() => openPlannerDate(todayStr)}
-                className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-              >
-                Manage
-              </button>
-            </div>
-
-            {todayGoals.length > 0 && (
-              <div className="space-y-2">
-                {todayGoals.slice(0, 2).map(({ goal, current, target, percentage, achieved }) => (
-                  <div key={goal.id} className="space-y-1">
-                    <div className="flex justify-between gap-2 text-xs">
-                      <span className="truncate text-slate-700 dark:text-slate-200">{goal.title}</span>
-                      <span className={achieved ? 'text-emerald-600 font-semibold' : 'text-slate-500'}>
-                        {current}/{target}
-                      </span>
-                    </div>
-                    <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${achieved ? 'bg-emerald-500' : 'bg-indigo-600'}`}
-                        style={{ width: `${percentage}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="grid grid-cols-3 gap-2 pt-1">
-              {upcomingDays.map(({ date, workload }) => (
-                <button
-                  key={date}
-                  type="button"
-                  onClick={() => openPlannerDate(date)}
-                  className="rounded-lg border border-slate-200 dark:border-slate-800 p-2 text-left hover:border-indigo-300 dark:hover:border-indigo-700 cursor-pointer"
-                >
-                  <div className="text-[11px] font-semibold text-slate-700 dark:text-slate-200">
-                    {formatRelativeDate(date)}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-                    {formatDuration(workload.activeEstimatedMinutes)}
-                  </div>
-                </button>
-              ))}
+              <p className="text-xs text-slate-500 dark:text-[#94A3B8]">
+                Daily task completion versus planned workload over the last 7 days
+              </p>
             </div>
           </div>
-        </section>
-      )}
 
-      {/* Compact Urgent Radar */}
-      {isWidgetVisible('radar') && urgentRadarSlice.length > 0 && (
-        <section
-          style={{ order: dashboardOrder('radar') }}
-          className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3"
-        >
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Radar className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Urgent Radar
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => setActivePage('radar')}
-              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-            >
-              Open Radar →
-            </button>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {urgentRadarSlice.map((entry) => (
-              <button
-                key={entry.task.id}
-                type="button"
-                onClick={() => openTaskDetail(entry.task.id)}
-                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 p-3 hover:border-indigo-300 dark:hover:border-indigo-700 space-y-1.5 cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <UrgencyBadge classification={entry.classification} />
-                  <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
-                    {formatCountdown(entry.remainingMinutes)}
-                  </span>
-                </div>
-                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                  {entry.task.title}
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Minimal 7-Day Strip */}
-      {isWidgetVisible('analytics') && (
-        <section
-          style={{ order: dashboardOrder('analytics') }}
-          className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
-        >
-          <div className="flex items-center gap-2.5 text-xs">
-            <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span className="font-semibold text-slate-900 dark:text-slate-100">Last 7 days:</span>
-            <span className="text-slate-600 dark:text-slate-300">
-              {recentAnalytics.completed} completed · {recentAnalytics.completionPercentage}% rate
+          <div className="flex items-center gap-4 text-xs">
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#94A3B8]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#8B5CF6]" />
+              Completed
             </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActivePage('analytics')}
-            className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-          >
-            Analytics →
-          </button>
-        </section>
-      )}
-
-      {/* Minimal Projects Progress */}
-      {isWidgetVisible('projects') && projectsWithMetrics.length > 0 && (
-        <section
-          style={{ order: dashboardOrder('projects') }}
-          className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5"
-        >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
-              <FolderKanban className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Active Projects
-              </h3>
-            </div>
+            <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-[#94A3B8]">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#22D3EE]" />
+              Planned
+            </span>
             <button
               type="button"
-              onClick={() => setActivePage('projects')}
-              className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+              onClick={() => setActivePage('analytics')}
+              className="font-medium text-violet-500 dark:text-cyan-400 hover:underline cursor-pointer"
             >
-              Manage →
+              Full Analytics →
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
-            {projectsWithMetrics.slice(0, 3).map((proj) => (
-              <button
-                key={proj.id}
-                type="button"
-                onClick={() => {
-                  setSelectedProjectId(proj.id);
-                  setActivePage('projects');
-                }}
-                className="text-left rounded-xl border border-slate-200 dark:border-slate-800 p-3.5 hover:border-indigo-300 dark:hover:border-indigo-700 transition-colors cursor-pointer"
-              >
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {proj.name}
-                  </span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
-                    {proj.progressPercentage}%
-                  </span>
-                </div>
-                <div className="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-                    style={{ width: `${proj.progressPercentage}%` }}
-                  />
-                </div>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
+        </div>
 
-      <DailySummaryModal open={summaryModalOpen} onClose={() => setSummaryModalOpen(false)} />
+        <div className="h-64 w-full">
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={weeklyChartData} margin={{ top: 10, right: 12, left: -18, bottom: 0 }}>
+              <defs>
+                <linearGradient id="ntCompletedFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.45} />
+                  <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.02} />
+                </linearGradient>
+                <linearGradient id="ntPlannedFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#22D3EE" stopOpacity={0.32} />
+                  <stop offset="95%" stopColor="#22D3EE" stopOpacity={0.02} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgba(139, 92, 246, 0.12)" vertical={false} />
+              <XAxis
+                dataKey="day"
+                tick={{ fill: '#94A3B8', fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <YAxis
+                allowDecimals={false}
+                tick={{ fill: '#94A3B8', fontSize: 11 }}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: '#101321',
+                  borderColor: 'rgba(139, 92, 246, 0.35)',
+                  borderRadius: '12px',
+                  color: '#F8FAFC',
+                  fontSize: '12px',
+                }}
+              />
+              <Area
+                type="monotone"
+                dataKey="planned"
+                name="Planned Tasks"
+                stroke="#22D3EE"
+                strokeWidth={2}
+                fillOpacity={1}
+                fill="url(#ntPlannedFill)"
+              />
+              <Area
+                type="monotone"
+                dataKey="completed"
+                name="Completed Tasks"
+                stroke="#8B5CF6"
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill="url(#ntCompletedFill)"
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
     </div>
   );
 };

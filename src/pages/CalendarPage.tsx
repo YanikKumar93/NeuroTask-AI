@@ -72,6 +72,18 @@ export const CalendarPage: React.FC = () => {
   const todayStr = getTodayDateString();
   const [viewMode, setViewMode] = useState<CalendarViewMode>(settings.planner.defaultCalendarView);
   const [selectedDate, setSelectedDate] = useState<string>(todayStr);
+  const [draggedTaskId, setDraggedTaskId] = useState<string | null>(null);
+  const [dropTargetDate, setDropTargetDate] = useState<string | null>(null);
+
+  const handleTaskDropOnDate = (targetDateStr: string) => {
+    if (!draggedTaskId) return;
+    const task = tasks.find((t) => t.id === draggedTaskId);
+    setDraggedTaskId(null);
+    setDropTargetDate(null);
+    if (task) {
+      openRescheduleModal(task, targetDateStr);
+    }
+  };
 
   const anchorObj = useMemo(() => parseDateStrLocal(selectedDate), [selectedDate]);
   const monthGrid = useMemo(
@@ -145,7 +157,17 @@ export const CalendarPage: React.FC = () => {
       <button
         key={task.id}
         type="button"
-        title={`${task.title} — ${task.status}${isDueHere ? ', deadline' : ''}${isPlannedHere ? ', planned' : ''}${overdue ? ', overdue' : ''}`}
+        draggable
+        onDragStart={(e) => {
+          setDraggedTaskId(task.id);
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', task.id);
+        }}
+        onDragEnd={() => {
+          setDraggedTaskId(null);
+          setDropTargetDate(null);
+        }}
+        title={`${task.title} — ${task.status} (drag onto another date to reschedule)`}
         onClick={(e) => {
           e.stopPropagation();
           openTaskDetail(task.id);
@@ -280,15 +302,28 @@ export const CalendarPage: React.FC = () => {
                     <div
                       key={cell.dateStr}
                       onClick={() => setSelectedDate(cell.dateStr)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        if (dropTargetDate !== cell.dateStr) setDropTargetDate(cell.dateStr);
+                      }}
+                      onDragLeave={() => {
+                        if (dropTargetDate === cell.dateStr) setDropTargetDate(null);
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        handleTaskDropOnDate(cell.dateStr);
+                      }}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => e.key === 'Enter' && setSelectedDate(cell.dateStr)}
                       className={`min-h-[110px] p-2 flex flex-col gap-1 cursor-pointer transition-colors ${
                         !cell.inCurrentMonth ? 'bg-slate-50/50 dark:bg-slate-950/30 opacity-60' : ''
                       } ${
-                        isSelected
-                          ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/20 dark:bg-indigo-950/20'
-                          : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
+                        dropTargetDate === cell.dateStr
+                          ? 'ring-2 ring-inset ring-cyan-400 bg-cyan-500/10'
+                          : isSelected
+                            ? 'ring-2 ring-inset ring-indigo-500 bg-indigo-50/20 dark:bg-indigo-950/20'
+                            : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/30'
                       }`}
                     >
                       <div className="flex items-center justify-between">
@@ -342,10 +377,23 @@ export const CalendarPage: React.FC = () => {
                   <div
                     key={day.dateStr}
                     onClick={() => setSelectedDate(day.dateStr)}
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (dropTargetDate !== day.dateStr) setDropTargetDate(day.dateStr);
+                    }}
+                    onDragLeave={() => {
+                      if (dropTargetDate === day.dateStr) setDropTargetDate(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      handleTaskDropOnDate(day.dateStr);
+                    }}
                     className={`rounded-xl bg-white dark:bg-slate-900 border p-3 flex flex-col gap-2.5 min-h-[260px] cursor-pointer ${
-                      isSelected
-                        ? 'border-indigo-500 ring-1 ring-indigo-500'
-                        : 'border-slate-200 dark:border-slate-800'
+                      dropTargetDate === day.dateStr
+                        ? 'border-cyan-400 ring-2 ring-cyan-400/60 bg-cyan-500/10'
+                        : isSelected
+                          ? 'border-indigo-500 ring-1 ring-indigo-500'
+                          : 'border-slate-200 dark:border-slate-800'
                     }`}
                   >
                     <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">

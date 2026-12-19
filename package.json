@@ -10,9 +10,11 @@
     "test": "node tests/run.mjs"
   },
   "dependencies": {
+    "framer-motion": "^15.0.3",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

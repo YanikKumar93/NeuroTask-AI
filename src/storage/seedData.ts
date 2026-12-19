@@ -36,7 +36,7 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
 };
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  theme: 'light',
+  theme: 'dark',
   accentColor: 'indigo',
   sidebarCollapsed: false,
   showCompletedInFocus: true,
@@ -92,12 +92,12 @@ export function createSeedData(now: Date = new Date()): {
   const inTenDays = addDaysToDateString(today, 10);
 
   const categories: Category[] = [
-    { id: 'cat-academics', name: 'Academics', color: '#2563eb', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-programming', name: 'Programming', color: '#16a34a', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-college', name: 'College', color: '#60a5fa', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-projects', name: 'Projects', color: '#15803d', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-personal', name: 'Personal', color: '#eab308', createdAt: nowIso, updatedAt: nowIso },
-    { id: 'cat-exams', name: 'Exams', color: '#ca8a04', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-academics', name: 'Academics', color: '#8B5CF6', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-programming', name: 'Programming', color: '#22D3EE', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-college', name: 'College', color: '#6366F1', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-projects', name: 'Projects', color: '#10B981', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-personal', name: 'Personal', color: '#F59E0B', createdAt: nowIso, updatedAt: nowIso },
+    { id: 'cat-exams', name: 'Exams', color: '#F43F5E', createdAt: nowIso, updatedAt: nowIso },
   ];
 
   const projects: Project[] = [

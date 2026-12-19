@@ -1,14 +1,11 @@
 {
-  "name": "ORBIT",
-  "short_name": "ORBIT",
-  "description": "A local-first personal productivity workspace for tasks, planning, and focus.",
+  "name": "NeuroTask AI",
+  "short_name": "NeuroTask AI",
+  "description": "Futuristic AI-powered productivity and workflow management workspace.",
   "start_url": "/",
-  "scope": "/",
   "display": "standalone",
-  "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#071321",
-  "theme_color": "#102544",
-  "categories": ["productivity", "utilities"],
+  "background_color": "#0B0D17",
+  "theme_color": "#8B5CF6",
   "icons": [
     {
       "src": "/icon.svg",
